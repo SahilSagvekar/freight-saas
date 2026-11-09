@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { withTenant } from "@/db";
+import { adminDb } from "@/db";
 import type { Permission, WorkspaceKind } from "@/lib/domain";
 import { billingAccess, type Access, type BillingStatus } from "@/lib/billing";
 import { SESSION_COOKIE, sessionStillValid, verifySessionFull } from "@/lib/session";
@@ -28,29 +28,32 @@ export const getAuth = cache(async (): Promise<AuthContext | null> => {
   if (!verified) return null;
   const { session, issuedAt } = verified;
 
-  const loaded = await withTenant(session.tid, async (tx) => {
-    // Only columns the app role may read: users.password_hash is off limits to it.
-    const membership = await tx.membership.findUnique({
-      where: { id: session.mid },
-      select: {
-        status: true,
-        userId: true,
-        role: { select: { permissions: true, name: true } },
-        user: { select: { name: true, email: true, sessionsValidFrom: true } },
-      },
-    });
-    const tenant = await tx.tenant.findUnique({ where: { id: session.tid } });
-    const row = membership && {
-      status: membership.status,
-      userId: membership.userId,
-      permissions: membership.role.permissions,
-      roleName: membership.role.name,
-      name: membership.user.name,
-      email: membership.user.email,
-      sessionsValidFrom: membership.user.sessionsValidFrom,
-    };
-    return row && tenant ? { row, tenant } : null;
+  // One statement, one round trip. This used to open a transaction on the restricted role (BEGIN, set tenant, two
+  // queries, COMMIT = five round trips) on EVERY request, which dominates page time when the database is remote.
+  // It is safe to read as the owner because the lookup is pinned to the tenant AND membership ids from the signed
+  // cookie, and only these columns are selected (never users.password_hash).
+  const found = await adminDb().membership.findFirst({
+    where: { id: session.mid, tenantId: session.tid },
+    select: {
+      status: true,
+      userId: true,
+      role: { select: { permissions: true, name: true } },
+      user: { select: { name: true, email: true, sessionsValidFrom: true } },
+      tenant: true,
+    },
   });
+  const loaded = found && {
+    row: {
+      status: found.status,
+      userId: found.userId,
+      permissions: found.role.permissions,
+      roleName: found.role.name,
+      name: found.user.name,
+      email: found.user.email,
+      sessionsValidFrom: found.user.sessionsValidFrom,
+    },
+    tenant: found.tenant,
+  };
 
   if (!loaded || loaded.row.status !== "active" || loaded.row.userId !== session.uid || !sessionStillValid(issuedAt, loaded.row.sessionsValidFrom) || loaded.tenant.status !== "active") return null;
   return {

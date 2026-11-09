@@ -7,6 +7,8 @@ export async function register() {
     const { productionEnvProblems } = await import("@/lib/env");
     const problems = productionEnvProblems(process.env);
     if (problems.length) throw new Error(`Refusing to start:\n - ${problems.join("\n - ")}`);
+    // Open the database connections now, not on the first visitor's request. Not awaited: startup must not wait on it.
+    void import("@/db").then((m) => m.warmDb());
   }
 }
 

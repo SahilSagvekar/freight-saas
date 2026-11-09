@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { APP_NAME } from "@/lib/utils";
-import { getAuth } from "@/server/auth";
 import { body, display } from "./_landing/fonts";
 import { FreightDemo } from "./_landing/freight-demo";
 import { MiniBol, MiniInvoice, MiniLabel, MiniPackingList } from "./_landing/mini-docs";
@@ -65,8 +63,8 @@ function Mark() {
   );
 }
 
-export default async function Home() {
-  if (await getAuth()) redirect("/app");
+// Signed-in visitors are redirected by src/proxy.ts, so this page reads no cookies and is prerendered at build time.
+export default function Home() {
   const contact = process.env.CONTACT_EMAIL ?? "support@example.com";
   const talk = `mailto:${contact}?subject=Harborline%20pilot`;
 

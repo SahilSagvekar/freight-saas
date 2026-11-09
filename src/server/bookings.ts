@@ -68,6 +68,24 @@ export async function usedCapacity(tx: Tx, voyageId: string): Promise<Record<Ite
   return used;
 }
 
+/** `usedCapacity` for many voyages in ONE query (the lists used to run one query per voyage). */
+export async function usedCapacityMany(tx: Tx, voyageIds: string[]): Promise<Map<string, Record<ItemKind, number>>> {
+  const out = new Map<string, Record<ItemKind, number>>();
+  for (const id of voyageIds) out.set(id, { PASSENGER: 0, VEHICLE: 0, CARGO: 0 });
+  if (voyageIds.length === 0) return out;
+  const rows = await tx.$queryRaw<{ voyage_id: string; kind: string; units: bigint | number | null }[]>`
+    select b.voyage_id, l.kind, sum(l.capacity_units) as units
+    from booking_lines l
+    join bookings b on b.id = l.booking_id
+    where b.voyage_id = any(${voyageIds}::uuid[]) and b.status = 'CONFIRMED'
+    group by b.voyage_id, l.kind`;
+  for (const r of rows) {
+    const used = out.get(r.voyage_id);
+    if (used) used[r.kind as ItemKind] = Number(r.units ?? 0);
+  }
+  return out;
+}
+
 /**
  * Creates a booking inside the caller's tenant transaction.
  *  - Online bookings must fit real capacity, otherwise they are refused.

@@ -52,7 +52,8 @@ trap rollback ERR
 echo "Deploying ${PREVIOUS:0:7} -> ${TARGET:0:7}"
 git reset --hard "$TARGET"
 npm ci --no-audit --no-fund
-npm run build
+# nice: the build must not starve the site that is still serving visitors on a 1-vCPU box.
+nice -n 10 npm run build
 npx tsx --env-file=.env src/db/migrate.ts
 pm2 reload "$PM2_NAME" --update-env
 

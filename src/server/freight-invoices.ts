@@ -73,3 +73,23 @@ export async function receivables(tx: Tx, currency: string, today: string) {
   const overdue = rows.filter((r) => dueDay(r.dueOn) < today);
   return { count: rows.length, amount: rows.reduce((n, r) => n + r.total, 0), overdueCount: overdue.length, overdueAmount: overdue.reduce((n, r) => n + r.total, 0) };
 }
+
+/**
+ * Every number on the freight dashboard in ONE query (it used to be four separate ones, each a database round trip).
+ * Runs inside the caller's tenant transaction, so row-level security applies exactly as for the Prisma queries.
+ */
+export async function freightDashboardCounts(tx: Tx, currency: string, today: string) {
+  const rows = await tx.$queryRaw<{ inquiries: Record<string, number>; quotes: Record<string, number>; shipments: Record<string, number>; owed: { count: number; amount: number; overdueCount: number; overdueAmount: number } }[]>`
+    select
+      (select coalesce(jsonb_object_agg(status, n), '{}'::jsonb) from (select status, count(*)::int as n from inquiries group by status) s) as inquiries,
+      (select coalesce(jsonb_object_agg(status, n), '{}'::jsonb) from (select status, count(*)::int as n from quotes group by status) s) as quotes,
+      (select coalesce(jsonb_object_agg(status, n), '{}'::jsonb) from (select status, count(*)::int as n from shipments group by status) s) as shipments,
+      (select jsonb_build_object(
+          'count', count(*)::int,
+          'amount', coalesce(sum(total), 0)::bigint,
+          'overdueCount', (count(*) filter (where due_on < ${today}::date))::int,
+          'overdueAmount', coalesce(sum(total) filter (where due_on < ${today}::date), 0)::bigint)
+        from freight_invoices where status = 'UNPAID' and currency = ${currency}) as owed`;
+  const r = rows[0];
+  return { inquiries: r.inquiries, quotes: r.quotes, shipments: r.shipments, owed: r.owed };
+}

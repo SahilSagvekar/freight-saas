@@ -10,11 +10,11 @@ import { formatDateTime } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { localDateString } from "@/lib/tz";
 import { can, type AuthContext } from "@/server/auth";
-import { receivables } from "@/server/freight-invoices";
-import { inquiryCounts, listInquiries } from "@/server/inquiries";
-import { quoteCounts } from "@/server/quotes";
+import { freightDashboardCounts } from "@/server/freight-invoices";
+import { listInquiries } from "@/server/inquiries";
 import { formatInquiryNo, formatShipmentNo } from "@/server/shared";
-import { listShipments, shipmentCounts } from "@/server/shipments";
+import { listShipments } from "@/server/shipments";
+import { ACTIVE_SHIPMENT_STATUSES } from "@/lib/shipment";
 
 /** The home screen of a freight workspace. Each block appears only if the signed-in role can open what it links to. */
 export async function FreightDashboard({ auth }: { auth: AuthContext }) {
@@ -24,14 +24,22 @@ export async function FreightDashboard({ auth }: { auth: AuthContext }) {
   const today = localDateString(new Date(), auth.tenant.timeZone);
   const currency = auth.tenant.baseCurrency;
 
-  const d = await withTenant(auth.tenantId, async (tx) => ({
-    inquiries: canQuote ? await inquiryCounts(tx) : null,
-    newInquiries: canQuote ? (await listInquiries(tx, { status: "NEW", limit: 5 })) : [],
-    quotes: canQuote ? await quoteCounts(tx) : null,
-    shipments: canShip ? await shipmentCounts(tx) : null,
-    active: canShip ? await listShipments(tx, { status: "active", limit: 5 }) : [],
-    owed: canInvoice ? await receivables(tx, currency, today) : null,
-  }));
+  const d = await withTenant(auth.tenantId, async (tx) => {
+    // The four count blocks are one query; the two short lists are the only other round trips.
+    const counts = await freightDashboardCounts(tx, currency, today);
+    const newInquiries = canQuote ? await listInquiries(tx, { status: "NEW", limit: 5 }) : [];
+    const active = canShip ? await listShipments(tx, { status: "active", limit: 5 }) : [];
+    const n = (o: Record<string, number>, k: string) => o[k] ?? 0;
+    const shipBy = counts.shipments;
+    return {
+      inquiries: canQuote ? { NEW: n(counts.inquiries, "NEW") } : null,
+      newInquiries,
+      quotes: canQuote ? { DRAFT: n(counts.quotes, "DRAFT"), SENT: n(counts.quotes, "SENT") } : null,
+      shipments: canShip ? { by: shipBy, active: ACTIVE_SHIPMENT_STATUSES.reduce((sum, st) => sum + n(shipBy, st), 0) } : null,
+      active,
+      owed: canInvoice ? counts.owed : null,
+    };
+  });
   const firstName = auth.name.split(" ")[0];
 
   return (

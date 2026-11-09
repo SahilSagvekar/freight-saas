@@ -2,7 +2,7 @@ import type { Tx } from "@/db";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Capacities, FieldDef, ItemKind, ManifestStatus } from "@/lib/domain";
 import { startOfDayInZone } from "@/lib/tz";
-import { usedCapacity } from "./bookings";
+import { usedCapacity, usedCapacityMany } from "./bookings";
 
 const voyageInclude = {
   vessel: { select: { name: true, capacities: true } },
@@ -23,6 +23,8 @@ const toVoyageRow = (v: VoyageWithRoute) => ({
   destinationName: v.destination.name,
   originCode: v.origin.code,
   destinationCode: v.destination.code,
+  originId: v.originId,
+  destinationId: v.destinationId,
 });
 
 export type VoyageRow = Awaited<ReturnType<typeof listUpcomingVoyages>>[number];
@@ -35,10 +37,8 @@ export async function listUpcomingVoyages(tx: Tx, opts: { limit?: number; includ
     orderBy: { departureAt: "asc" },
     take: opts.limit ?? 50,
   });
-  // Sequential on purpose: a transaction owns one connection, which runs one query at a time.
-  const out = [];
-  for (const v of rows) out.push({ ...toVoyageRow(v), used: await usedCapacity(tx, v.id) });
-  return out;
+  const used = await usedCapacityMany(tx, rows.map((v) => v.id));
+  return rows.map((v) => ({ ...toVoyageRow(v), used: used.get(v.id)! }));
 }
 
 export async function getVoyage(tx: Tx, id: string) {
@@ -126,17 +126,14 @@ export async function bookingFormData(tx: Tx) {
   const types = await tx.itemType.findMany({ where: { active: true }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }, { name: "asc" }] });
   const rules = await tx.priceRule.findMany({ where: { active: true }, orderBy: { createdAt: "desc" } });
   const taxes = await tx.taxRule.findMany({ where: { active: true } });
-  const voyageIds = open.map((v) => v.id);
-  const routes = voyageIds.length ? await tx.voyage.findMany({ where: { id: { in: voyageIds } }, select: { id: true, originId: true, destinationId: true } }) : [];
-  const routeById = new Map(routes.map((r) => [r.id, r]));
   return {
     voyages: open.map((v) => ({
       id: v.id,
       label: `${v.originName} → ${v.destinationName}`,
       departureAt: v.departureAt.toISOString(),
       vesselName: v.vesselName,
-      originId: routeById.get(v.id)!.originId,
-      destinationId: routeById.get(v.id)!.destinationId,
+      originId: v.originId,
+      destinationId: v.destinationId,
       capacities: v.capacities,
       used: v.used,
     })),

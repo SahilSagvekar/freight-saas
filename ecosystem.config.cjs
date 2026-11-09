@@ -8,7 +8,8 @@ module.exports = {
       exec_mode: "fork",
       instances: 1,
       env: { NODE_ENV: "production" },
-      max_memory_restart: "800M",
+      // A restart throws away every warm cache and connection, so only restart for a real leak. 1 vCPU / 4 GB box.
+      max_memory_restart: "1200M",
       autorestart: true,
     },
   ],

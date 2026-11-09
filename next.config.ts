@@ -10,6 +10,8 @@ const baseHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Pull only the icons / helpers a page uses instead of whole packages: smaller JS to download and parse.
+  experimental: { optimizePackageImports: ["lucide-react", "date-fns"] },
   async headers() {
     return [
       // Everything is blocked from being framed, except the inquiry form: operators embed that on their own websites.

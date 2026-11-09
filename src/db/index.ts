@@ -29,8 +29,21 @@ function url(envName: "DATABASE_URL" | "ADMIN_DATABASE_URL", fallback: string): 
   return fallback;
 }
 
+/**
+ * node-postgres closes idle connections after 10 seconds by default. With a remote database (Neon, Supabase, ...)
+ * every request after a quiet moment then paid for a brand-new TCP + TLS + auth handshake, several round trips,
+ * before its first query. Keeping connections open for minutes removes that. Keep-alive stops firewalls and
+ * poolers from silently dropping them in the meantime.
+ */
+const POOL_OPTIONS = {
+  idleTimeoutMillis: 5 * 60_000,
+  connectionTimeoutMillis: 15_000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
+} as const;
+
 function connect(connectionString: string, max: number) {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString, max }) });
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString, max, ...POOL_OPTIONS }) });
 }
 
 export function appDb(): PrismaClient {
@@ -38,7 +51,12 @@ export function appDb(): PrismaClient {
 }
 
 export function adminDb(): PrismaClient {
-  return (handles.admin ??= connect(url("ADMIN_DATABASE_URL", LOCAL_ADMIN_URL), 4));
+  return (handles.admin ??= connect(url("ADMIN_DATABASE_URL", LOCAL_ADMIN_URL), 5));
+}
+
+/** Opens one connection to each database ahead of the first request (and wakes a sleeping serverless database). Never throws. */
+export async function warmDb(): Promise<void> {
+  await Promise.allSettled([appDb().$queryRaw`select 1`, adminDb().$queryRaw`select 1`]);
 }
 
 export async function closeDb() {
