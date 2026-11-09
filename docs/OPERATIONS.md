@@ -10,7 +10,7 @@
 | `APP_URL` | yes | Public `https://` address. Used in one-time links and emails. |
 | `SENTRY_DSN` | no | Turns on error reporting. Works with Sentry or GlitchTip. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | no | Turns on email (invites, password reset) over SMTP. `SMTP_HOST` and `MAIL_FROM` are the minimum; port defaults to 587. Without them, links are shown on screen. |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | no | Turns on subscription billing. |
+| `BILLING_PROVIDER`, `DODO_*`, `STRIPE_*`, `FOUNDING_CAP` | no | Turns on subscription billing. See "Billing" below. |
 | `PLATFORM_ADMIN_EMAILS` | no | Comma-separated emails allowed into `/admin`. |
 
 In production the server **refuses to start** if a required value is missing or unsafe.
@@ -53,9 +53,31 @@ Two separate flows, deliberately:
 - **Subscriptions** are charged to *your* Stripe account (the platform).
 - **Ticket payments** are charged to each *operator's own* Stripe account (Stripe Connect, "Standard" accounts, direct charges), so ticket money never passes through you.
 
+## Billing
+
+**The model.** One plan, Freight: $149/month, up to 10 people (vessels are not limited). Every new workspace gets a 14-day trial with no card. After it ends the workspace is read-only and the owner lands on a pay-to-continue page (`/app/billing`).
+The first 10 sign-ups (`FOUNDING_CAP`, default 10) are marked `offer = founding` automatically, under a database lock so two simultaneous sign-ups can't both take the last spot. Founding customers pay **$49/month for the first 2 payments, then $149/month**. Later sign-ups pay $149 from the first payment. All the numbers live in `src/lib/plans.ts`.
+Check the counter any time: `select offer, count(*) from tenants group by 1;`
+
+**The gateway is swappable.** The app only talks to the interface in `src/server/billing-providers/types.ts`. `BILLING_PROVIDER` (`dodo` or `stripe`) picks the one new customers pay through; unset, the first configured one is used (Dodo first). Each tenant remembers its own provider (`tenants.billing_provider`), so existing customers keep working if you switch for new ones. To add a gateway: implement `BillingProvider`, register it in `billing-providers/index.ts`, and add a webhook route that turns its events into a `SubscriptionUpdate` for `applySubscriptionUpdate` (see `handleDodoEvent` in `src/server/billing.ts`).
+
+### Dodo Payments setup
+
+1. Create a subscription **product**: $149 USD, repeat every 1 month, **subscription period 20 years** (otherwise it ends after one payment), no trial (our trial is in-app). Put its id in `DODO_PRODUCT_ID`.
+2. Create the **founding discount** in Sales → Discounts: restricted to that product, **Subscription Cycle Limit = 2**, customer eligibility "any", and an amount that makes $149 into $49 ($100 off if the dashboard offers a flat amount; otherwise 67.11%, which may land at $49.01). Put its code in `DODO_FOUNDING_DISCOUNT_CODE`. Without it, a founding customer's checkout is refused rather than charged $149.
+3. API key → `DODO_PAYMENTS_API_KEY`. Set `DODO_PAYMENTS_ENVIRONMENT=live_mode` for real money (default is `test_mode`).
+4. Webhook: Developer → Webhooks → add `https://YOUR_APP/api/billing/dodo/webhook`, subscribe to the `subscription.*` events. Signing secret → `DODO_PAYMENTS_WEBHOOK_KEY`.
+5. Test in test mode first: sign up, wait for (or shorten) the trial, pay, and watch `tenants.billing_status` flip to `active`.
+
+Two things to verify against Dodo's live behaviour before taking real money, because their docs don't state them: that the checkout `metadata` we send (`tenantId`) is copied onto the subscription (if not, the first webhook can't find the workspace; fix is to read it from the payment instead), and the live API host (`https://live.dodopayments.com`; override with `DODO_API_BASE`).
+
+### Stripe setup
+
+Subscriptions are charged to *your* Stripe account (the platform); ticket payments are charged to each *operator's own* connected account (Stripe Connect, "Standard", direct charges), so ticket money never passes through you. Ticket payments stay on Stripe whatever `BILLING_PROVIDER` is.
+
 ### One-time Stripe setup
 
-1. **Products.** Create two monthly prices matching `src/lib/plans.ts` (Starter, Operator). Put their ids in `STRIPE_PRICE_STARTER` / `STRIPE_PRICE_OPERATOR`. Put your secret key in `STRIPE_SECRET_KEY`.
+1. **Product.** Create one monthly $149 price and put its id in `STRIPE_PRICE_FREIGHT`. Create a coupon for the founding offer ($100 off, USD, duration "repeating", 2 months) and put its id in `STRIPE_FOUNDING_COUPON`. Put your secret key in `STRIPE_SECRET_KEY`.
 2. **Webhook for subscriptions.** Developers → Webhooks → add `https://YOUR_APP/api/stripe/webhook`, listening to
    `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`.
    Its signing secret is `STRIPE_WEBHOOK_SECRET`.
@@ -104,7 +126,7 @@ The link works once and expires in 72 hours. Sign-up never shows the link on scr
 | `CRON_SECRET` | Authorises the scheduled hold-expiry call. Also a repo secret for `cron.yml`. |
 | `DEMO_URL` | Where the landing page's "Try the live demo" goes. Leave unset to show "Ask for a demo". |
 | `CONTACT_EMAIL` | Shown on the landing page, terms and privacy pages. |
-| `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_OPERATOR`, `STRIPE_CONNECT_CLIENT_ID`, `STRIPE_CONNECT_WEBHOOK_SECRET` | See the Stripe setup above. |
+| `STRIPE_PRICE_FREIGHT`, `STRIPE_FOUNDING_COUPON`, `STRIPE_CONNECT_CLIENT_ID`, `STRIPE_CONNECT_WEBHOOK_SECRET` | See the Stripe setup above. |
 
 ## The demo site
 

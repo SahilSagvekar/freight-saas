@@ -1,3 +1,4 @@
+import { PRICING } from "./plans";
 export type Email = { subject: string; text: string; html: string };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -33,18 +34,19 @@ export function resetEmail(p: { name: string; url: string; hours: number }): Ema
   };
 }
 
-export function welcomeEmail(p: { name: string; operator: string; url: string }): Email {
+export function welcomeEmail(p: { name: string; operator: string; url: string; founding?: boolean }): Email {
+  const perk = p.founding ? `You're a founding customer: after your 14-day free trial, you pay $${PRICING.introUsd}/month for your first ${PRICING.introCycles * 30} days, then $${PRICING.standardUsd}/month.` : `You have 14 days free, no card needed.`;
   return {
     subject: `${p.operator} is ready on Harborline`,
-    text: `Hi ${p.name},\n\nYour workspace for ${p.operator} is ready. Choose your password to sign in:\n\n${p.url}\n`,
-    html: shell(`${p.operator} is ready`, [`Hi ${p.name}, your workspace is ready.`, "Choose your password to sign in and set up your first vessel and voyage."], { label: "Choose my password", url: p.url }),
+    text: `Hi ${p.name},\n\nYour workspace for ${p.operator} is ready. ${perk}\n\nChoose your password to sign in:\n\n${p.url}\n`,
+    html: shell(`${p.operator} is ready`, [`Hi ${p.name}, your workspace is ready.`, perk, "Choose your password to sign in."], { label: "Choose my password", url: p.url }),
   };
 }
 
 export function paymentFailedEmail(p: { name: string; operator: string; url: string }): Email {
   return {
     subject: `Payment problem for ${p.operator}`,
-    text: `Hi ${p.name},\n\nWe couldn't take your latest Harborline payment for ${p.operator}. Please update your card to keep selling tickets:\n\n${p.url}\n`,
+    text: `Hi ${p.name},\n\nWe couldn't take your latest Harborline payment for ${p.operator}. Please update your card to keep your account active:\n\n${p.url}\n`,
     html: shell("We couldn't take your payment", [`Hi ${p.name}, the latest payment for ${p.operator} didn't go through.`, "Update your card to keep your account active."], { label: "Update payment details", url: p.url }),
   };
 }

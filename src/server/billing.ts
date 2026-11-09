@@ -1,11 +1,11 @@
 import { adminDb, withTenant } from "@/db";
-import { mapStripeStatus, planLimitProblem } from "@/lib/billing";
+import { mapDodoStatus, mapStripeStatus, planLimitProblem } from "@/lib/billing";
 import { paymentFailedEmail } from "@/lib/email-templates";
 import { recordPayment, BookingError } from "./bookings";
 import { appBaseUrl } from "./base-url";
 import { sendMail } from "./mail";
 import { audit } from "./shared";
-import { planForPriceId } from "./stripe";
+import type { SubscriptionUpdate } from "./billing-providers/types";
 import { emailTicket } from "./public-booking";
 import type { Tx } from "@/db";
 
@@ -18,37 +18,59 @@ export type StripeEvent = {
 };
 
 const secs = (n: unknown): Date | null => (typeof n === "number" && n > 0 ? new Date(n * 1000) : null);
+const isoDate = (v: unknown): Date | null => {
+  if (typeof v !== "string") return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
 
-async function tenantFor(sub: Record<string, any>) { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const byMeta = typeof sub.metadata?.tenantId === "string" ? sub.metadata.tenantId : undefined;
-  const byCustomer = typeof sub.customer === "string" ? sub.customer : undefined;
-  if (byCustomer) {
-    const t = await adminDb().tenant.findUnique({ where: { stripeCustomerId: byCustomer } });
+async function tenantFor(u: Pick<SubscriptionUpdate, "provider" | "tenantId" | "customerId">) {
+  if (u.customerId) {
+    const t = await adminDb().tenant.findFirst({ where: { billingProvider: u.provider, providerCustomerId: u.customerId } });
     if (t) return t;
   }
-  return byMeta ? adminDb().tenant.findUnique({ where: { id: byMeta } }) : null;
+  return u.tenantId ? adminDb().tenant.findUnique({ where: { id: u.tenantId } }) : null;
 }
 
-/** Applies a Stripe subscription object to the matching operator. The subscription is the source of truth, so replays are harmless. */
-async function applySubscription(sub: Record<string, any>, deleted = false) { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const tenant = await tenantFor(sub);
+/**
+ * The one place a payment gateway's news reaches the database, whichever gateway it is. Each webhook reduces its
+ * events to a SubscriptionUpdate; this applies it. The subscription is the source of truth, so replays are harmless.
+ */
+export async function applySubscriptionUpdate(u: SubscriptionUpdate): Promise<void> {
+  const tenant = await tenantFor(u);
   if (!tenant) return;
-  const status = deleted ? "canceled" : mapStripeStatus(String(sub.status));
-  if (!status) return;
-  const item = sub.items?.data?.[0];
-  const periodEnd = secs(sub.current_period_end) ?? secs(item?.current_period_end);
-  const plan = planForPriceId(item?.price?.id) ?? (typeof sub.metadata?.plan === "string" ? sub.metadata.plan : null);
+  // A workspace that moved to another gateway ignores late news from the old one, unless it is a fresh activation.
+  if (tenant.billingProvider && tenant.billingProvider !== u.provider && u.status !== "active") return;
+  const status = u.status;
   await adminDb().tenant.update({
     where: { id: tenant.id },
     data: {
-      billingStatus: status,
-      stripeCustomerId: typeof sub.customer === "string" ? sub.customer : tenant.stripeCustomerId,
-      stripeSubscriptionId: typeof sub.id === "string" ? sub.id : tenant.stripeSubscriptionId,
-      currentPeriodEnd: periodEnd ?? tenant.currentPeriodEnd,
-      pastDueSince: status === "past_due" ? (tenant.pastDueSince ?? new Date()) : null,
-      ...(plan === "starter" || plan === "operator" ? { plan } : {}),
+      billingProvider: u.provider,
+      providerCustomerId: u.customerId ?? (tenant.billingProvider === u.provider ? tenant.providerCustomerId : null),
+      providerSubscriptionId: u.subscriptionId ?? (tenant.billingProvider === u.provider ? tenant.providerSubscriptionId : null),
+      ...(status
+        ? {
+            billingStatus: status,
+            currentPeriodEnd: u.periodEnd ?? tenant.currentPeriodEnd,
+            pastDueSince: status === "past_due" ? (tenant.pastDueSince ?? new Date()) : null,
+            plan: "freight",
+          }
+        : {}),
     },
   });
+}
+
+/** A Stripe subscription object as a SubscriptionUpdate. */
+function stripeUpdate(sub: Record<string, any>, deleted = false): SubscriptionUpdate { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const item = sub.items?.data?.[0];
+  return {
+    provider: "stripe",
+    tenantId: typeof sub.metadata?.tenantId === "string" ? sub.metadata.tenantId : undefined,
+    customerId: typeof sub.customer === "string" ? sub.customer : undefined,
+    subscriptionId: typeof sub.id === "string" ? sub.id : undefined,
+    status: deleted ? "canceled" : (mapStripeStatus(String(sub.status)) as SubscriptionUpdate["status"]),
+    periodEnd: secs(sub.current_period_end) ?? secs(item?.current_period_end),
+  };
 }
 
 async function ownerEmails(tenantId: string) {
@@ -92,10 +114,7 @@ export async function handleStripeEvent(event: StripeEvent): Promise<void> {
       if (obj.mode === "subscription") {
         const tenantId = obj.client_reference_id;
         if (typeof tenantId !== "string") return;
-        await adminDb().tenant.updateMany({
-          where: { id: tenantId },
-          data: { billingStatus: "active", stripeCustomerId: typeof obj.customer === "string" ? obj.customer : undefined, stripeSubscriptionId: typeof obj.subscription === "string" ? obj.subscription : undefined, pastDueSince: null, ...(obj.metadata?.plan === "starter" || obj.metadata?.plan === "operator" ? { plan: obj.metadata.plan } : {}) },
-        });
+        await applySubscriptionUpdate({ provider: "stripe", tenantId, customerId: typeof obj.customer === "string" ? obj.customer : undefined, subscriptionId: typeof obj.subscription === "string" ? obj.subscription : undefined, status: "active" });
       } else if (obj.mode === "payment") {
         await applyTicketPayment(event);
       }
@@ -106,16 +125,13 @@ export async function handleStripeEvent(event: StripeEvent): Promise<void> {
       return;
     case "customer.subscription.created":
     case "customer.subscription.updated":
-      await applySubscription(obj);
+      await applySubscriptionUpdate(stripeUpdate(obj));
       return;
     case "customer.subscription.deleted":
-      await applySubscription(obj, true);
+      await applySubscriptionUpdate(stripeUpdate(obj, true));
       return;
     case "invoice.payment_failed": {
-      const tenant = typeof obj.customer === "string" ? await adminDb().tenant.findUnique({ where: { stripeCustomerId: obj.customer } }) : null;
-      if (!tenant) return;
-      const base = await appBaseUrl().catch(() => process.env.APP_URL ?? "");
-      for (const o of await ownerEmails(tenant.id)) await sendMail(o.email, paymentFailedEmail({ name: o.name, operator: tenant.name, url: `${base}/app/billing` }));
+      await notifyPaymentFailed(await tenantFor({ provider: "stripe", customerId: typeof obj.customer === "string" ? obj.customer : undefined }));
       return;
     }
     default:
@@ -123,12 +139,47 @@ export async function handleStripeEvent(event: StripeEvent): Promise<void> {
   }
 }
 
+async function notifyPaymentFailed(tenant: { id: string; name: string } | null) {
+  if (!tenant) return;
+  const base = await appBaseUrl().catch(() => process.env.APP_URL ?? "");
+  for (const o of await ownerEmails(tenant.id)) await sendMail(o.email, paymentFailedEmail({ name: o.name, operator: tenant.name, url: `${base}/app/billing` }));
+}
+
+/** The part of a Dodo Payments webhook we read (Standard Webhooks body: `type` plus `data`). */
+export type DodoEvent = { type: string; data: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/**
+ * Dodo subscription events. `data` is the subscription: subscription_id, status, next_billing_date, customer.customer_id,
+ * metadata (we send tenantId at checkout). We trust `status` over the event name, except that the terminal events
+ * (cancelled, expired, failed) always end access.
+ */
+export async function handleDodoEvent(event: DodoEvent, now = new Date()): Promise<void> {
+  if (!event.type.startsWith("subscription.")) return; // payments, refunds, disputes: nothing to change here
+  const d = event.data ?? {};
+  const terminal = event.type === "subscription.cancelled" || event.type === "subscription.expired" || event.type === "subscription.failed";
+  const status = terminal ? "canceled" : mapDodoStatus(String(d.status));
+  const next = isoDate(d.next_billing_date);
+  // Cancelled keeps what they paid for until the next billing date; expired and failed stop now.
+  const periodEnd = status === "canceled" ? (event.type === "subscription.cancelled" && next && next > now ? next : now) : next;
+  const update: SubscriptionUpdate = {
+    provider: "dodo",
+    tenantId: typeof d.metadata?.tenantId === "string" ? d.metadata.tenantId : undefined,
+    customerId: typeof d.customer?.customer_id === "string" ? d.customer.customer_id : undefined,
+    subscriptionId: typeof d.subscription_id === "string" ? d.subscription_id : undefined,
+    status: status as SubscriptionUpdate["status"],
+    periodEnd,
+  };
+  await applySubscriptionUpdate(update);
+  if (event.type === "subscription.past_due" || event.type === "subscription.on_hold") await notifyPaymentFailed(await tenantFor(update));
+}
+
 /** Throws a plain-language error when adding one more `kind` would go past the operator's plan. */
 export async function assertWithinPlan(tx: Tx, tenantId: string, kind: "vessel" | "user"): Promise<void> {
   const tenant = await tx.tenant.findUnique({ where: { id: tenantId }, select: { plan: true, billingStatus: true } });
   if (!tenant) return;
   const plan = tenant.billingStatus === "comped" ? null : tenant.plan;
-  const current = kind === "vessel" ? await tx.vessel.count({ where: { tenantId, active: true } }) : await tx.membership.count({ where: { tenantId, status: "active" } });
+  if (kind === "vessel") return; // plans limit people, not vessels
+  const current = await tx.membership.count({ where: { tenantId, status: "active" } });
   const problem = planLimitProblem(plan, kind, current);
   if (problem) throw new BookingError("INVALID", problem);
 }

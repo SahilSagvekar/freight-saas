@@ -50,12 +50,13 @@ describe("plans", () => {
   it("has unique ids and rising limits", async () => {
     const { PLANS, planById } = await import("@/lib/plans");
     expect(new Set(PLANS.map((p) => p.id)).size).toBe(PLANS.length);
-    expect(PLANS[1]!.maxVessels).toBeGreaterThan(PLANS[0]!.maxVessels);
+    expect(PLANS).toHaveLength(1);
+    expect(planById("starter")?.id).toBe("freight"); // workspaces from before the single plan
     expect(planById("nope")).toBeUndefined();
   });
 });
 
-import { billingAccess, encodeForm, mapStripeStatus, planLimitProblem, verifyStripeSignature } from "@/lib/billing";
+import { billingAccess, encodeForm, mapDodoStatus, mapStripeStatus, planLimitProblem, verifyStandardWebhook, verifyStripeSignature } from "@/lib/billing";
 import { createHmac } from "node:crypto";
 
 describe("billing access", () => {
@@ -92,9 +93,9 @@ describe("billing helpers", () => {
     expect(mapStripeStatus("incomplete")).toBeNull();
   });
   it("enforces plan limits, but not for comped operators", () => {
-    expect(planLimitProblem("starter", "vessel", 1)).toMatch(/1 vessel/);
-    expect(planLimitProblem("starter", "vessel", 0)).toBeNull();
-    expect(planLimitProblem("operator", "user", 40)).toMatch(/40 people/);
+    expect(planLimitProblem("freight", "vessel", 999)).toBeNull(); // vessels aren't limited
+    expect(planLimitProblem("freight", "user", 9)).toBeNull();
+    expect(planLimitProblem("freight", "user", 10)).toMatch(/10 people/);
     expect(planLimitProblem(null, "vessel", 999)).toBeNull();
   });
   it("verifies Stripe signatures and rejects tampering and replays", () => {
@@ -134,5 +135,44 @@ describe("regions", () => {
       expect(() => new Intl.NumberFormat(r.locale, { style: "currency", currency: r.currency })).not.toThrow();
     }
     expect(new Set(REGIONS.map((r) => r.code)).size).toBe(REGIONS.length);
+  });
+});
+
+describe("Standard Webhooks signatures (Dodo Payments)", () => {
+  const secretBytes = Buffer.from("a-test-secret-of-some-length-123");
+  const secret = `whsec_${secretBytes.toString("base64")}`;
+  const now = 1_800_000_000;
+  const sign = (id: string, ts: number, body: string) => `v1,${createHmac("sha256", secretBytes).update(`${id}.${ts}.${body}`).digest("base64")}`;
+  const body = '{"type":"subscription.active","data":{}}';
+
+  it("accepts a good signature, including one of several in the header", () => {
+    const sig = sign("msg_1", now, body);
+    expect(verifyStandardWebhook(body, { id: "msg_1", timestamp: String(now), signature: sig }, secret, now)).toBe(true);
+    expect(verifyStandardWebhook(body, { id: "msg_1", timestamp: String(now), signature: `v1,AAAA ${sig}` }, secret, now)).toBe(true);
+  });
+  it("rejects tampering, wrong secrets, stale timestamps and missing headers", () => {
+    const sig = sign("msg_1", now, body);
+    expect(verifyStandardWebhook(body + " ", { id: "msg_1", timestamp: String(now), signature: sig }, secret, now)).toBe(false);
+    expect(verifyStandardWebhook(body, { id: "msg_2", timestamp: String(now), signature: sig }, secret, now)).toBe(false);
+    expect(verifyStandardWebhook(body, { id: "msg_1", timestamp: String(now), signature: sig }, `whsec_${Buffer.from("other").toString("base64")}`, now)).toBe(false);
+    expect(verifyStandardWebhook(body, { id: "msg_1", timestamp: String(now), signature: sig }, secret, now + 3600)).toBe(false);
+    expect(verifyStandardWebhook(body, { id: null, timestamp: String(now), signature: sig }, secret, now)).toBe(false);
+    expect(verifyStandardWebhook(body, { id: "msg_1", timestamp: String(now), signature: sig }, "", now)).toBe(false);
+  });
+  it("maps Dodo statuses", () => {
+    expect(mapDodoStatus("active")).toBe("active");
+    expect(mapDodoStatus("on_hold")).toBe("past_due");
+    expect(mapDodoStatus("past_due")).toBe("past_due");
+    expect(mapDodoStatus("cancelled")).toBe("canceled");
+    expect(mapDodoStatus("expired")).toBe("canceled");
+    expect(mapDodoStatus("pending")).toBeNull();
+  });
+});
+
+describe("pricing", () => {
+  it("describes the founding and standard prices", async () => {
+    const { priceSummary } = await import("@/lib/plans");
+    expect(priceSummary("founding")).toBe("$49/month for your first 60 days, then $149/month");
+    expect(priceSummary("standard")).toBe("$149/month");
   });
 });

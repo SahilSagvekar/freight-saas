@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { DEFAULT_ROLES, type FieldDef, type ItemKind, type WorkspaceKind } from "@/lib/domain";
 import { toMinor } from "@/lib/money";
 import { hashPassword } from "@/lib/password";
+import { foundingCap, type Offer } from "@/lib/plans";
 import { setTenantSetting } from "./shared";
 
 export type ProvisionInput = {
@@ -18,7 +19,12 @@ export type ProvisionInput = {
    */
   owner: { name: string; email: string; password?: string; phone?: string };
   /** Sets up a trial or a paid state at creation. Left out, the operator is "comped": full access, no billing. */
-  billing?: { plan: "starter" | "operator"; status: "trialing" | "active" | "comped"; trialEndsAt?: Date };
+  billing?: {
+    status: "trialing" | "active" | "comped";
+    trialEndsAt?: Date;
+    /** "auto" gives the founding offer to the first FOUNDING_CAP workspaces and the standard price to the rest. */
+    offer?: Offer | "auto";
+  };
   /** What the workspace is for. Defaults to "ferry", which is what every operator created before freight existed is. */
   workspaceKind?: WorkspaceKind;
   /** Seeds a placeholder price list. Off by default: a real operator enters their own ports, boats and prices. */
@@ -96,6 +102,14 @@ export async function provisionTenant(input: ProvisionInput) {
     const taken = await tx.tenant.findUnique({ where: { slug }, select: { id: true } });
     const finalSlug = taken ? `${slug}-${Math.random().toString(36).slice(2, 6)}` : slug;
 
+    // Decide the offer under a lock so two simultaneous sign-ups can't both take the last founding spot.
+    let offer: Offer = input.billing?.offer === "founding" ? "founding" : "standard";
+    if (input.billing?.offer === "auto") {
+      await tx.$executeRaw`select pg_advisory_xact_lock(hashtext('harborline:founding-offer'))`;
+      const taken = await tx.tenant.count({ where: { offer: "founding" } });
+      offer = taken < foundingCap() ? "founding" : "standard";
+    }
+
     const tenant = await tx.tenant.create({
       data: {
         name: input.name.trim(),
@@ -104,7 +118,7 @@ export async function provisionTenant(input: ProvisionInput) {
         locale: input.locale ?? "en",
         timeZone: input.timeZone ?? "UTC",
         workspaceKind: input.workspaceKind ?? "ferry",
-        ...(input.billing ? { plan: input.billing.plan, billingStatus: input.billing.status, trialEndsAt: input.billing.trialEndsAt ?? null } : {}),
+        ...(input.billing ? { plan: "freight", billingStatus: input.billing.status, trialEndsAt: input.billing.trialEndsAt ?? null, offer } : {}),
       },
     });
 
@@ -145,6 +159,6 @@ export async function provisionTenant(input: ProvisionInput) {
       }
     }
 
-    return { tenantId: tenant.id, slug: finalSlug, ownerUserId: owner.id };
+    return { tenantId: tenant.id, slug: finalSlug, ownerUserId: owner.id, offer };
   });
 }

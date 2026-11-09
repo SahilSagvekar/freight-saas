@@ -1,18 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { PLANS } from "@/lib/plans";
+import { PRICING } from "@/lib/plans";
 import { REGIONS } from "@/lib/regions";
 import { signupAction, type SignupState } from "@/server/signup-actions";
 
-export function SignupForm({ initialPlan }: { initialPlan: string }) {
+export function SignupForm({ spotsLeft, cap }: { spotsLeft: number; cap: number }) {
   const [state, action] = useActionState<SignupState, FormData>(signupAction, {});
-  // Freight workspaces join the free pilot, so the paid plans only show for ferry sign-ups.
-  const [kind, setKind] = useState<"freight" | "ferry">("freight");
   if (state.done) {
     return (
       <div className="space-y-4">
@@ -43,11 +41,11 @@ export function SignupForm({ initialPlan }: { initialPlan: string }) {
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">What does your company do?</legend>
         <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
-          <input type="radio" name="kind" value="freight" defaultChecked onChange={() => setKind("freight")} className="accent-brand-600" />
+          <input type="radio" name="kind" value="freight" defaultChecked className="accent-brand-600" />
           <span><span className="font-medium">Freight forwarding</span> <span className="text-muted">· inquiries, quotes, shipments and documents</span></span>
         </label>
         <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
-          <input type="radio" name="kind" value="ferry" onChange={() => setKind("ferry")} className="accent-brand-600" />
+          <input type="radio" name="kind" value="ferry" className="accent-brand-600" />
           <span><span className="font-medium">Ferry or passenger boat</span> <span className="text-muted">· tickets and manifests</span></span>
         </label>
       </fieldset>
@@ -57,16 +55,19 @@ export function SignupForm({ initialPlan }: { initialPlan: string }) {
           {REGIONS.map((r) => <option key={r.code} value={r.code}>{r.name} · {r.currency}</option>)}
         </Select>
       </Field>
-      {kind === "freight" && <input type="hidden" name="plan" value={initialPlan} />}
-      <fieldset className="space-y-2" hidden={kind === "freight"} disabled={kind === "freight"}>
-        <legend className="text-sm font-medium">Plan</legend>
-        {PLANS.map((p) => (
-          <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
-            <input type="radio" name="plan" value={p.id} defaultChecked={p.id === initialPlan} className="accent-brand-600" />
-            <span><span className="font-medium">{p.name}</span> · ${p.monthlyUsd}/mo after your trial <span className="text-muted">· {p.maxVessels} {p.maxVessels === 1 ? "vessel" : "vessels"}</span></span>
-          </label>
-        ))}
-      </fieldset>
+      <div className="rounded-lg border border-line bg-brand-50 p-3 text-sm">
+        {spotsLeft > 0 ? (
+          <>
+            <p className="font-medium">Founding offer: {spotsLeft} of {cap} spots left</p>
+            <p className="text-muted">After your 14-day trial, pay ${PRICING.introUsd}/month for your first {PRICING.introCycles * 30} days, then ${PRICING.standardUsd}/month. Applied automatically.</p>
+          </>
+        ) : (
+          <>
+            <p className="font-medium">14 days free, then ${PRICING.standardUsd}/month</p>
+            <p className="text-muted">No card needed to start. Cancel any time.</p>
+          </>
+        )}
+      </div>
       {/* Bots fill this in; people never see it. */}
       <div aria-hidden className="absolute -left-[9999px]"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
       <Checkbox name="terms" label="I agree to the terms and privacy policy" required />

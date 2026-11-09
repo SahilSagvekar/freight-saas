@@ -21,7 +21,7 @@ model Tenant {
   baseCurrency String   @default("USD") @map("base_currency")
   locale       String   @default("en")
   timeZone     String   @default("UTC") @map("time_zone")
-  plan         String   @default("starter")
+  plan         String   @default("freight")
   status       String   @default("active")
   /// ferry | freight. Decides which screens a workspace shows.
   workspaceKind String  @default("ferry") @map("workspace_kind")
@@ -32,6 +32,13 @@ model Tenant {
   trialEndsAt          DateTime? @map("trial_ends_at") @db.Timestamptz(6)
   currentPeriodEnd     DateTime? @map("current_period_end") @db.Timestamptz(6)
   pastDueSince         DateTime? @map("past_due_since") @db.Timestamptz(6)
+  /// founding | standard. "founding" gets the introductory price for the first billing cycles (see src/lib/plans.ts).
+  offer                String    @default("standard")
+  /// stripe | dodo | ... Which gateway holds this operator's subscription.
+  billingProvider      String?   @map("billing_provider")
+  providerCustomerId   String?   @map("provider_customer_id")
+  providerSubscriptionId String? @map("provider_subscription_id")
+  /// Deprecated: replaced by the provider_* columns above. Kept so the migration can be rolled back.
   stripeCustomerId     String?   @unique @map("stripe_customer_id")
   stripeSubscriptionId String?   @map("stripe_subscription_id")
   /// The operator's own connected Stripe account (ticket payments go straight to it).

@@ -1,5 +1,5 @@
 import { encodeForm } from "@/lib/billing";
-import type { PlanId } from "@/lib/plans";
+import type { Offer } from "@/lib/plans";
 
 /**
  * A thin Stripe client over their REST API (no SDK), switched on by STRIPE_SECRET_KEY.
@@ -25,22 +25,29 @@ async function call<T>(path: string, params: Record<string, unknown> = {}, opts:
   return json;
 }
 
-export const priceIdFor = (plan: PlanId): string | undefined => (plan === "starter" ? process.env.STRIPE_PRICE_STARTER : process.env.STRIPE_PRICE_OPERATOR);
-export const planForPriceId = (priceId: string | undefined): PlanId | null => (priceId && priceId === process.env.STRIPE_PRICE_STARTER ? "starter" : priceId && priceId === process.env.STRIPE_PRICE_OPERATOR ? "operator" : null);
+/** The one subscription price. STRIPE_PRICE_OPERATOR is read too so a server set up before the single plan keeps working. */
+export const subscriptionPriceId = (): string | undefined => process.env.STRIPE_PRICE_FREIGHT ?? process.env.STRIPE_PRICE_OPERATOR;
 
-export async function createSubscriptionCheckout(p: { tenantId: string; plan: PlanId; email: string; customerId?: string | null; baseUrl: string }): Promise<string> {
-  const price = priceIdFor(p.plan);
-  if (!price) throw new StripeError("This plan has no Stripe price configured");
+/**
+ * Founding customers get a coupon on the first 2 payments. Create it once in Stripe: $100 off ("amount off"), currency
+ * USD, duration "repeating" for 2 months, and put its id in STRIPE_FOUNDING_COUPON. $149 - $100 = $49.
+ */
+export async function createSubscriptionCheckout(p: { tenantId: string; email: string; offer: Offer; customerId?: string | null; baseUrl: string }): Promise<string> {
+  const price = subscriptionPriceId();
+  if (!price) throw new StripeError("The subscription has no Stripe price configured");
+  const coupon = p.offer === "founding" ? process.env.STRIPE_FOUNDING_COUPON : undefined;
+  if (p.offer === "founding" && !coupon) throw new StripeError("The founding discount isn't set up yet. Contact support.");
   const session = await call<{ url: string }>("/checkout/sessions", {
     mode: "subscription",
     client_reference_id: p.tenantId,
     ...(p.customerId ? { customer: p.customerId } : { customer_email: p.email }),
     line_items: [{ price, quantity: 1 }],
-    metadata: { tenantId: p.tenantId, plan: p.plan },
-    subscription_data: { metadata: { tenantId: p.tenantId, plan: p.plan } },
+    metadata: { tenantId: p.tenantId, offer: p.offer },
+    subscription_data: { metadata: { tenantId: p.tenantId, offer: p.offer } },
     success_url: `${p.baseUrl}/app/billing?done=1`,
     cancel_url: `${p.baseUrl}/app/billing`,
-    allow_promotion_codes: true,
+    // Stripe doesn't allow a coupon and customer-typed promo codes together.
+    ...(coupon ? { discounts: [{ coupon }] } : { allow_promotion_codes: true }),
   });
   return session.url;
 }

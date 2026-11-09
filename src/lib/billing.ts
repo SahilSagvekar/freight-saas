@@ -16,7 +16,7 @@ export const PAST_DUE_GRACE_DAYS = 7;
 const DAY = 86_400_000;
 
 export type Access = {
-  /** full: everything works. readonly: they can look and export but not sell. */
+  /** full: everything works. readonly: they can look and export but not change anything. */
   level: "full" | "readonly";
   banner: { tone: "info" | "warning" | "error"; text: string } | null;
 };
@@ -28,20 +28,20 @@ export function billingAccess(s: BillingState, now = new Date()): Access {
     case "active":
       return { level: "full", banner: null };
     case "trialing": {
-      if (!s.trialEndsAt || now >= s.trialEndsAt) return { level: "readonly", banner: { tone: "error", text: "Your free trial has ended. Subscribe to keep selling tickets. Your data is safe." } };
+      if (!s.trialEndsAt || now >= s.trialEndsAt) return { level: "readonly", banner: { tone: "error", text: "Your free trial has ended. Subscribe to keep working. Your data is safe." } };
       const left = days(s.trialEndsAt);
       return { level: "full", banner: { tone: left <= 3 ? "warning" : "info", text: `Free trial: ${left} day${left === 1 ? "" : "s"} left.` } };
     }
     case "past_due": {
       const since = s.pastDueSince ?? now;
       const graceEnds = new Date(since.getTime() + PAST_DUE_GRACE_DAYS * DAY);
-      if (now >= graceEnds) return { level: "readonly", banner: { tone: "error", text: "Your last payment failed, so selling is paused. Update your card to resume." } };
+      if (now >= graceEnds) return { level: "readonly", banner: { tone: "error", text: "Your last payment failed, so changes are paused. Update your card to resume." } };
       const left = days(graceEnds);
       return { level: "full", banner: { tone: "warning", text: `Your last payment failed. Update your card within ${left} day${left === 1 ? "" : "s"} to avoid interruption.` } };
     }
     case "canceled": {
       if (s.currentPeriodEnd && now < s.currentPeriodEnd) return { level: "full", banner: { tone: "warning", text: `Your subscription has ended and access stops in ${days(s.currentPeriodEnd)} day(s).` } };
-      return { level: "readonly", banner: { tone: "error", text: "Your subscription has ended. Resubscribe to keep selling tickets. Your data is safe." } };
+      return { level: "readonly", banner: { tone: "error", text: "Your subscription has ended. Resubscribe to keep working. Your data is safe." } };
     }
   }
 }
@@ -63,14 +63,50 @@ export function mapStripeStatus(stripeStatus: string): BillingStatus | null {
   }
 }
 
-/** The message to show when a plan's limit is reached, or null when there is room. `plan` null means no limits (comped). */
+/** The message to show when a plan's limit is reached, or null when there is room. `plan` null means no limits (comped). Only people are limited. */
 export function planLimitProblem(plan: PlanId | string | null, kind: "vessel" | "user", current: number): string | null {
-  if (plan === null) return null;
+  if (plan === null || kind !== "user") return null;
   const p = planById(plan);
   if (!p) return null;
-  if (kind === "vessel" && current >= p.maxVessels) return `Your ${p.name} plan includes ${p.maxVessels} ${p.maxVessels === 1 ? "vessel" : "vessels"}. Upgrade to add more.`;
-  if (kind === "user" && current >= p.maxUsers) return `Your ${p.name} plan includes up to ${p.maxUsers} people. Upgrade to add more.`;
+  if (current >= p.maxUsers) return `Your ${p.name} plan includes up to ${p.maxUsers} people. Contact us to add more.`;
   return null;
+}
+
+/** Our status for a Dodo Payments subscription status; null means "leave things as they are". */
+export function mapDodoStatus(status: string): BillingStatus | null {
+  switch (status) {
+    case "active":
+      return "active";
+    case "past_due":
+    case "on_hold": // renewal retries ran out; they can still fix the card, and the grace period then runs
+      return "past_due";
+    case "cancelled":
+    case "canceled":
+    case "expired":
+    case "failed":
+      return "canceled";
+    default:
+      return null; // pending, paused and anything new: wait for the next event
+  }
+}
+
+/**
+ * Verifies a Standard Webhooks signature (what Dodo Payments sends): headers `webhook-id`, `webhook-timestamp`,
+ * `webhook-signature` (`v1,<base64>` entries, space separated). The signed text is `id.timestamp.body` and the key is
+ * the base64 part of the `whsec_…` secret. Old timestamps are rejected to block replays.
+ */
+export function verifyStandardWebhook(body: string, h: { id: string | null; timestamp: string | null; signature: string | null }, secret: string, nowSeconds = Math.floor(Date.now() / 1000), toleranceSeconds = 300): boolean {
+  if (!h.id || !h.timestamp || !h.signature || !secret) return false;
+  const t = Number(h.timestamp);
+  if (!Number.isFinite(t) || Math.abs(nowSeconds - t) > toleranceSeconds) return false;
+  const key = Buffer.from(secret.startsWith("whsec_") ? secret.slice(6) : secret, "base64");
+  const expected = createHmac("sha256", key).update(`${h.id}.${h.timestamp}.${body}`).digest();
+  return h.signature.split(" ").some((entry) => {
+    const [version, sig] = entry.split(",");
+    if (version !== "v1" || !sig) return false;
+    const given = Buffer.from(sig, "base64");
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
 }
 
 /** Checks Stripe's `Stripe-Signature` header (`t=…,v1=…`) over the raw body. Rejects old timestamps to block replays. */

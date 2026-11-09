@@ -16,6 +16,8 @@ export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const auth = await requireAuth();
+  // Trial over and nobody has paid: the first thing they see is the pay-to-continue page. Owners only; others can still look around.
+  if (auth.billing.level === "readonly" && auth.tenant.billingStatus !== "comped" && can(auth, "settings.manage")) redirect("/app/billing?locked=1");
   const home = homeFor(auth.permissions, auth.tenant.workspaceKind);
   // Desk, dock and cashier roles have their own first screen. A role with nothing at all stays here, so there is no redirect loop.
   if (home && home !== "/app") redirect(home);
