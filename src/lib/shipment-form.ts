@@ -3,7 +3,8 @@ import { isShipmentMode, type Party } from "./shipment";
 
 /** The shipment form keeps everything as text while a person types, and converts once on save. */
 export type PartyForm = { name: string; address: string; phone: string; email: string; taxId: string };
-export type PackageForm = { key: number; quantity: string; packageType: string; description: string; length: string; width: string; height: string; weight: string; marks: string; hsCode: string; value: string };
+/** `receiptId` is set on lines copied from a warehouse receipt; it rides along unchanged so saving keeps the link. */
+export type PackageForm = { key: number; quantity: string; packageType: string; description: string; length: string; width: string; height: string; weight: string; marks: string; hsCode: string; value: string; receiptId?: string | null };
 export type ShipmentForm = {
   mode: string;
   customerRef: string;
@@ -89,6 +90,7 @@ export function toShipmentPayload(form: ShipmentForm, currency: string): { paylo
       marks: p.marks,
       hsCode: p.hsCode,
       declaredValue,
+      warehouseReceiptId: p.receiptId ?? null,
     };
   });
   if (!isShipmentMode(form.mode)) errors.mode = "Choose air, ocean or road";
@@ -143,7 +145,7 @@ type ShipmentRow = {
   marks: string | null;
   notes: string | null;
   currency: string;
-  packages: { quantity: number; packageType: string; description: string; lengthCm: number | null; widthCm: number | null; heightCm: number | null; grossWeightKg: number | null; marks: string | null; hsCode: string | null; declaredValue: number | null }[];
+  packages: { quantity: number; packageType: string; description: string; lengthCm: number | null; widthCm: number | null; heightCm: number | null; grossWeightKg: number | null; marks: string | null; hsCode: string | null; declaredValue: number | null; warehouseReceiptId?: string | null }[];
 };
 
 const party = (json: unknown): PartyForm => {
@@ -188,6 +190,7 @@ export function formFromShipment(s: ShipmentRow): ShipmentForm {
           marks: p.marks ?? "",
           hsCode: p.hsCode ?? "",
           value: p.declaredValue === null ? "" : fromMinor(p.declaredValue, s.currency),
+          receiptId: p.warehouseReceiptId ?? null,
         }))
       : [emptyPackage(1)],
   };

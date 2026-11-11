@@ -81,6 +81,8 @@ export const packageLineSchema = z.object({
   marks: optionalText(200),
   hsCode: z.string().trim().regex(/^[0-9][0-9.\- ]{3,13}$/, "HS codes are 4 to 14 digits, like 6907.21").optional().or(z.literal("")),
   declaredValue: z.number().int().min(0).max(2_000_000_000, "That value is too large").nullish(),
+  /** Set on lines that came from a warehouse receipt, so saving the shipment keeps the link. */
+  warehouseReceiptId: z.string().uuid().nullish(),
 });
 
 export const shipmentSchema = z.object({
@@ -108,6 +110,22 @@ export const shipmentSchema = z.object({
   packages: z.array(packageLineSchema).min(1, "Add at least one package line").max(200),
 });
 export type ShipmentInput = z.infer<typeof shipmentSchema>;
+
+/** Cargo received at the warehouse. The consignee is optional: walk-in customers often only know the destination. */
+const optionalParty = z.object({ name: optionalText(160), address: optionalText(500), phone: optionalText(60), email: optionalEmail });
+export const receiptPackageSchema = packageLineSchema.pick({ quantity: true, packageType: true, description: true, lengthCm: true, widthCm: true, heightCm: true, grossWeightKg: true, marks: true });
+export const warehouseReceiptSchema = z.object({
+  shipper: partySchema.pick({ name: true, phone: true, email: true }).extend({ address: optionalText(500) }),
+  consignee: optionalParty.nullish(),
+  receivedBy: optionalText(120),
+  deliveredBy: optionalText(160),
+  inboundTracking: optionalText(120),
+  location: optionalText(80),
+  destination: optionalText(160),
+  notes: optionalText(2000),
+  packages: z.array(receiptPackageSchema).min(1, "Add at least one package line").max(100),
+});
+export type WarehouseReceiptInput = z.infer<typeof warehouseReceiptSchema>;
 
 const billLineSchema = z.object({
   description: z.string().trim().min(1, "Describe each charge").max(200),

@@ -26,7 +26,7 @@ export default async function LabelsPage({ params }: PageProps<"/app/shipments/[
     <>
       {/* One label per page at 100 × 150 mm, the common thermal label. On other printers choose "fit to page". */}
       <style>{`@media print { @page { size: 100mm 150mm; margin: 0 } main { padding: 0 !important } }`}</style>
-      <DocToolbar backHref={`/app/shipments/${s.id}`} backLabel={formatShipmentNo(s.shipmentNo)} printLabel={`Print ${pieces.length} label${pieces.length === 1 ? "" : "s"}`} />
+      <DocToolbar pdf={{ doc: "labels", id: s.id }} backHref={`/app/shipments/${s.id}`} backLabel={formatShipmentNo(s.shipmentNo)} printLabel={`Print ${pieces.length} label${pieces.length === 1 ? "" : "s"}`} />
       {truncated && <p className="no-print mb-4 text-sm text-warn-600">This shipment has {total} pieces. Only the first {pieces.length} labels are shown.</p>}
       <p className="no-print mb-4 text-sm text-muted">Labels are 100 × 150 mm, one per piece. Each QR code opens the shipment&apos;s tracking page.</p>
       <div className="flex flex-wrap gap-4 print:block">

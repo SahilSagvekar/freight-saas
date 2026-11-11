@@ -20,7 +20,7 @@ const schema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(80),
   email: z.string().trim().toLowerCase().email("Enter a valid email").max(200),
   region: z.string().refine((c) => !!regionByCode(c), "Choose where you operate"),
-  kind: z.enum(["freight", "ferry"], { error: "Choose what your company does" }),
+  kind: z.literal("freight", { error: "Harborline is for freight forwarders" }),
   terms: z.literal("on", { error: "Please accept the terms to continue" }),
 });
 

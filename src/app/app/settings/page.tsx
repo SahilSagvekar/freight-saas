@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/page";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { adminDb, withTenant } from "@/db";
 import { ITEM_KINDS, KIND_LABELS, type Capacities, type FieldDef, type ItemKind } from "@/lib/domain";
+import { CURRENCIES, currencyLabel } from "@/lib/currencies";
 import { FIELD_PRESETS } from "@/lib/field-presets";
 import { fromMinor } from "@/lib/money";
 import { requirePermission } from "@/server/auth";
@@ -224,6 +225,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <Field label="Phone" htmlFor="co-phone"><Input id="co-phone" name="phone" maxLength={60} defaultValue={data.config.company.phone} /></Field>
                   <Field label="Company email" htmlFor="co-email"><Input id="co-email" name="email" type="email" maxLength={200} defaultValue={data.config.company.email} /></Field>
                   <Field label="Tax or registration number" htmlFor="co-tax" className="sm:col-span-2"><Input id="co-tax" name="taxId" maxLength={60} defaultValue={data.config.company.taxId} /></Field>
+                  <Field label="Default currency" htmlFor="co-currency" hint="Used for new quotes, invoices and shipments. Existing documents keep their own currency.">
+                    <Select id="co-currency" name="currency" defaultValue={cur}>
+                      {(CURRENCIES.includes(cur) ? CURRENCIES : [cur, ...CURRENCIES]).map((c) => <option key={c} value={c}>{currencyLabel(c)}</option>)}
+                    </Select>
+                  </Field>
                   <Field label="Tax on quotes and invoices (%)" htmlFor="co-taxpct" hint="Use 0 if you don't charge tax."><Input id="co-taxpct" name="taxPercent" inputMode="decimal" defaultValue={data.config.freightTaxBp / 100} /></Field>
                   <Field label="Quotes are valid for (days)" htmlFor="co-valid"><Input id="co-valid" name="validDays" type="number" min={1} max={365} defaultValue={data.config.quoteValidDays} /></Field>
                   <Field label="Invoices are due in (days)" htmlFor="co-due"><Input id="co-due" name="dueDays" type="number" min={0} max={365} defaultValue={data.config.invoiceDueDays} /></Field>

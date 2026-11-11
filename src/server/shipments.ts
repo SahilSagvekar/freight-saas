@@ -27,6 +27,7 @@ function packageRows(tenantId: string, shipmentId: string, lines: ShipmentInput[
     marks: blank(l.marks),
     hsCode: blank(l.hsCode),
     declaredValue: l.declaredValue ?? null,
+    warehouseReceiptId: l.warehouseReceiptId ?? null,
   }));
 }
 
@@ -58,6 +59,8 @@ function shipmentData(input: ShipmentInput) {
 }
 
 export async function createShipment(tx: Tx, ctx: Ctx, input: ShipmentInput, links: { inquiryId?: string; quoteId?: string } = {}) {
+  // A brand-new shipment has no receipts on it yet, so no line may claim one (receipts are added with assignReceipts).
+  input = { ...input, packages: input.packages.map((l) => ({ ...l, warehouseReceiptId: null })) };
   const shipmentNo = await nextNumber(tx, ctx.tenantId, "shipment");
   const data = shipmentData(input);
   const row = await tx.shipment.create({
@@ -75,8 +78,15 @@ export async function updateShipment(tx: Tx, ctx: Ctx, id: string, input: Shipme
   if (!before) return null;
   const data = shipmentData(input);
   const row = await tx.shipment.update({ where: { id }, data: { ...data, updatedAt: new Date() } });
+  // Lines may only point at receipts that are on this shipment; anything else loses the tag.
+  const onShipment = new Set((await tx.warehouseReceipt.findMany({ where: { shipmentId: id }, select: { id: true } })).map((r) => r.id));
+  const lines = input.packages.map((l) => ({ ...l, warehouseReceiptId: l.warehouseReceiptId && onShipment.has(l.warehouseReceiptId) ? l.warehouseReceiptId : null }));
   await tx.shipmentPackage.deleteMany({ where: { shipmentId: id } });
-  await tx.shipmentPackage.createMany({ data: packageRows(ctx.tenantId, id, input.packages) });
+  await tx.shipmentPackage.createMany({ data: packageRows(ctx.tenantId, id, lines) });
+  // A receipt whose lines were all deleted from the shipment goes back on hand.
+  const kept = new Set(lines.map((l) => l.warehouseReceiptId).filter(Boolean));
+  const dropped = [...onShipment].filter((r) => !kept.has(r));
+  if (dropped.length) await tx.warehouseReceipt.updateMany({ where: { id: { in: dropped }, shipmentId: id }, data: { status: "ON_HAND", shipmentId: null, updatedAt: new Date() } });
   await audit(tx, { tenantId: ctx.tenantId, actorId: ctx.actorId, action: "shipment.update", entity: "shipment", entityId: id });
   return row;
 }

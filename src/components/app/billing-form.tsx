@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { emptyBillLine, previewTotals, toInvoicePayload, toQuotePayload, type BillForm } from "@/lib/billing-form";
+import { CurrencySelect } from "@/components/app/currency-select";
 import { ModeChooser } from "@/components/app/mode-chooser";
 import { formatMoney } from "@/lib/money";
 import { PLACE_HINTS, isShipmentMode } from "@/lib/shipment";
@@ -15,8 +16,9 @@ import { saveInvoiceAction, saveQuoteAction } from "@/server/billing-doc-actions
 
 type Props = { kind: "quote" | "invoice"; initial: BillForm; docId: string | null; currency: string; links: { inquiryId?: string | null; shipmentId?: string | null; quoteId?: string | null } };
 
-export function BillingFormView({ kind, initial, docId, currency, links }: Props) {
+export function BillingFormView({ kind, initial, docId, currency: startCurrency, links }: Props) {
   const router = useRouter();
+  const [currency, setCurrency] = useState(startCurrency);
   const [f, setF] = useState<BillForm>(initial);
   const [nextKey, setNextKey] = useState(initial.lines.reduce((m, l) => Math.max(m, l.key), 0) + 1);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export function BillingFormView({ kind, initial, docId, currency, links }: Props
 
       <Card>
         <CardHeader title="Charges" description={`Prices in ${currency}.`} />
+        <CardBody className="border-b border-line pb-4"><div className="max-w-xs"><CurrencySelect value={currency} onChange={setCurrency} hint="Only this document. Prices are not converted." /></div></CardBody>
         <ul className="divide-y divide-line">
           {f.lines.map((l, i) => (
             <li key={l.key} className="grid gap-3 p-5 sm:grid-cols-[1fr_7rem_9rem_auto] sm:items-start">

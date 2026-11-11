@@ -24,7 +24,7 @@ export default async function BillOfLadingPage({ params }: PageProps<"/app/shipm
 
   return (
     <>
-      <DocToolbar backHref={`/app/shipments/${s.id}`} backLabel={formatShipmentNo(s.shipmentNo)} printLabel={`Print ${title.toLowerCase()}`} />
+      <DocToolbar pdf={{ doc: "bol", id: s.id }} backHref={`/app/shipments/${s.id}`} backLabel={formatShipmentNo(s.shipmentNo)} printLabel={`Print ${title.toLowerCase()}`} />
       <article className={DOC_SHEET}>
         <Letterhead company={d.company} title={title} number={docNo} sub={s.houseNo ? `Shipment ${formatShipmentNo(s.shipmentNo)}` : undefined} />
         <div className="mt-4 grid grid-cols-2 gap-0 [&>*]:-mt-px [&>*]:-ml-px">

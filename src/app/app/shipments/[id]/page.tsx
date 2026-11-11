@@ -11,9 +11,12 @@ import { withTenant } from "@/db";
 import { MODE_LABELS, type TransportMode } from "@/lib/domain";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
-import { airChargeableKg, conveyanceText, DOC_LABELS, isShipmentMode, nextShipmentStatuses, packageTotals, REFERENCE_LABELS, SHIPMENT_STATUS_LABELS, TRANSPORT_DOC_TITLE, type ShipmentMode } from "@/lib/shipment";
+import { ACTIVE_SHIPMENT_STATUSES, airChargeableKg, conveyanceText, DOC_LABELS, isShipmentMode, nextShipmentStatuses, packageTotals, REFERENCE_LABELS, SHIPMENT_STATUS_LABELS, TRANSPORT_DOC_TITLE, type ShipmentMode } from "@/lib/shipment";
 import { requirePermission } from "@/server/auth";
 import { setShipmentStatusAction } from "@/server/shipment-actions";
+import { receiptTotals } from "@/server/warehouse";
+import { assignReceiptsAction, unassignReceiptAction } from "@/server/warehouse-actions";
+import { formatReceiptNo } from "@/lib/warehouse";
 import { formatInquiryNo, formatShipmentNo } from "@/server/shared";
 import { getShipment, packageLinesOf, partyOf } from "@/server/shipments";
 
@@ -46,10 +49,13 @@ export default async function ShipmentPage({ params }: PageProps<"/app/shipments
     const s = await getShipment(tx, id);
     if (!s) return null;
     const inquiry = s.inquiryId ? await tx.inquiry.findUnique({ where: { id: s.inquiryId }, select: { id: true, inquiryNo: true } }) : null;
-    return { s, inquiry };
+    const receipts = await tx.warehouseReceipt.findMany({ where: { shipmentId: id }, orderBy: { receiptNo: "asc" }, select: { id: true, receiptNo: true, shipper: true, packages: true } });
+    const onHand = await tx.warehouseReceipt.findMany({ where: { status: "ON_HAND" }, orderBy: { receivedAt: "desc" }, take: 50, select: { id: true, receiptNo: true, shipper: true, destination: true, packages: true } });
+    return { s, inquiry, receipts, onHand };
   });
   if (!data) notFound();
-  const { s, inquiry } = data;
+  const { s, inquiry, receipts, onHand } = data;
+  const open = (ACTIVE_SHIPMENT_STATUSES as readonly string[]).includes(s.status);
   const lines = packageLinesOf(s.packages);
   const totals = packageTotals(lines);
   const canEdit = auth.permissions.has("booking.create");
@@ -136,7 +142,7 @@ export default async function ShipmentPage({ params }: PageProps<"/app/shipments
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Documents" description="Opens a print-ready page. Choose Save as PDF in the print window to get a file." />
+            <CardHeader title="Documents" description="Each opens a print-ready page with Download PDF and Print buttons." />
             <CardBody className="flex flex-col gap-2">
               <ButtonLink href={`/app/shipments/${s.id}/bol`} variant="secondary">{TRANSPORT_DOC_TITLE[s.mode as ShipmentMode] ?? "Bill of Lading"}</ButtonLink>
               <ButtonLink href={`/app/shipments/${s.id}/packing-list`} variant="secondary">Packing list</ButtonLink>
@@ -144,6 +150,49 @@ export default async function ShipmentPage({ params }: PageProps<"/app/shipments
               <ButtonLink href={`/app/shipments/${s.id}/labels`} variant="secondary">Cargo labels ({totals.pieces})</ButtonLink>
               {auth.permissions.has("payment.record") && <ButtonLink href={`/app/invoices/new?shipment=${s.id}`} variant="ghost">Create invoice for this shipment</ButtonLink>}
             </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Warehouse receipts" description={receipts.length ? "Cargo consolidated on this shipment. Its packages are on the documents." : "Consolidate cargo you've received at your warehouse."} />
+            {receipts.length > 0 && (
+              <ul className="divide-y divide-line border-b border-line text-sm">
+                {receipts.map((r) => {
+                  const t = receiptTotals(r.packages);
+                  return (
+                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+                      <span><Link href={`/app/warehouse/${r.id}`} className="font-medium text-brand-700 hover:underline">{formatReceiptNo(r.receiptNo)}</Link> <span className="text-muted">· {(r.shipper as { name?: string }).name} · {t.pieces} pcs{t.grossKg ? `, ${t.grossKg} kg` : ""}</span></span>
+                      {canEdit && open && (
+                        <ActionForm action={unassignReceiptAction} reset={false} submitLabel="Remove" className="[&>button]:mt-0 [&>button]:h-8 [&>button]:px-3">
+                          <input type="hidden" name="id" value={r.id} />
+                        </ActionForm>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {canEdit && open && (
+              <CardBody>
+                {onHand.length === 0 ? (
+                  <p className="text-sm text-muted">Nothing on hand. <Link href="/app/warehouse/new" className="font-medium text-brand-700 hover:underline">Receive cargo</Link> first.</p>
+                ) : (
+                  <ActionForm action={assignReceiptsAction} submitLabel="Add to this shipment">
+                    <input type="hidden" name="shipmentId" value={s.id} />
+                    <fieldset className="max-h-64 space-y-1 overflow-y-auto">
+                      <legend className="mb-2 text-sm font-medium">On hand</legend>
+                      {onHand.map((r) => {
+                        const t = receiptTotals(r.packages);
+                        return (
+                          <label key={r.id} className="flex cursor-pointer items-start gap-2 rounded-md p-1.5 text-sm hover:bg-canvas">
+                            <input type="checkbox" name="receiptId" value={r.id} className="mt-0.5 size-4 accent-brand-600" />
+                            <span><span className="font-medium">{formatReceiptNo(r.receiptNo)}</span> <span className="text-muted">· {(r.shipper as { name?: string }).name}{r.destination ? ` → ${r.destination}` : ""} · {t.pieces} pcs</span></span>
+                          </label>
+                        );
+                      })}
+                    </fieldset>
+                  </ActionForm>
+                )}
+              </CardBody>
+            )}
           </Card>
           <Card>
             <CardHeader title="History" />

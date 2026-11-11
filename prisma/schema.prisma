@@ -68,6 +68,7 @@ model Tenant {
   shipmentEvents  ShipmentEvent[]
   quotes          Quote[]
   freightInvoices FreightInvoice[]
+  warehouseReceipts WarehouseReceipt[]
 
   @@map("tenants")
 }
@@ -518,6 +519,7 @@ model Shipment {
   tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   packages ShipmentPackage[]
   events   ShipmentEvent[]
+  warehouseReceipts WarehouseReceipt[]
 
   @@unique([tenantId, shipmentNo], map: "shipments_tenant_no_idx")
   @@index([tenantId, status, createdAt], map: "shipments_tenant_status_idx")
@@ -541,9 +543,12 @@ model ShipmentPackage {
   hsCode        String? @map("hs_code")
   /// Minor units of the shipment's currency.
   declaredValue Int?    @map("declared_value")
+  /// Set when this line was copied from a warehouse receipt; taking the receipt off the shipment removes it.
+  warehouseReceiptId String? @map("warehouse_receipt_id") @db.Uuid
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  warehouseReceipt WarehouseReceipt? @relation(fields: [warehouseReceiptId], references: [id], onDelete: SetNull)
 
   @@index([shipmentId, sortOrder], map: "shipment_packages_shipment_idx")
   @@map("shipment_packages")
@@ -634,4 +639,38 @@ model FreightInvoice {
   @@unique([tenantId, invoiceNo], map: "freight_invoices_tenant_no_idx")
   @@index([tenantId, status, dueOn], map: "freight_invoices_tenant_status_idx")
   @@map("freight_invoices")
+}
+
+/// Cargo received at the warehouse. ON_HAND until it is added to a shipment (ASSIGNED), handed back (RELEASED) or cancelled (VOID).
+model WarehouseReceipt {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  receiptNo       Int       @map("receipt_no")
+  status          String    @default("ON_HAND")
+  receivedAt      DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  receivedBy      String?   @map("received_by")
+  /// { name, address, phone?, email? }: who sent the cargo in (usually the customer).
+  shipper         Json
+  consignee       Json?
+  deliveredBy     String?   @map("delivered_by")
+  inboundTracking String?   @map("inbound_tracking")
+  /// Where it sits in the warehouse: bay, rack or bin.
+  location        String?
+  /// Where it is going, as the customer told you.
+  destination     String?
+  /// [{ quantity, packageType, description, lengthCm?, widthCm?, heightCm?, grossWeightKg?, marks? }]
+  packages        Json
+  notes           String?
+  shipmentId      String?   @map("shipment_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  shipment Shipment?         @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+  shipmentPackages ShipmentPackage[]
+
+  @@unique([tenantId, receiptNo], map: "warehouse_receipts_tenant_no_idx")
+  @@index([tenantId, status, receivedAt], map: "warehouse_receipts_tenant_status_idx")
+  @@index([shipmentId], map: "warehouse_receipts_shipment_idx")
+  @@map("warehouse_receipts")
 }

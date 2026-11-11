@@ -53,6 +53,16 @@ Two separate flows, deliberately:
 - **Subscriptions** are charged to *your* Stripe account (the platform).
 - **Ticket payments** are charged to each *operator's own* Stripe account (Stripe Connect, "Standard" accounts, direct charges), so ticket money never passes through you.
 
+## PDF downloads
+
+"Download PDF" on quotes, invoices, shipment documents and warehouse receipts renders the same print page in headless Chrome on the server. It needs Chrome installed once on the server:
+
+```bash
+npx playwright install --with-deps chromium   # or: apt install chromium
+```
+
+The app finds Chrome at `CHROME_PATH`, then `/usr/bin/google-chrome`, `/usr/bin/chromium`, `/usr/bin/chromium-browser`, then wherever Playwright installed it. It reaches its own pages at `INTERNAL_URL` (default `http://127.0.0.1:$PORT`, port 3000). One shared browser is started on first use, at most two PDFs render at once, and it shuts down after 5 idle minutes. Without Chrome the button returns a message saying to use Print instead; nothing else is affected.
+
 ## Billing
 
 **The model.** One plan, Freight: $149/month, up to 10 people (vessels are not limited). Every new workspace gets a 14-day trial with no card. After it ends the workspace is read-only and the owner lands on a pay-to-continue page (`/app/billing`).

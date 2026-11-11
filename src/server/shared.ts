@@ -3,7 +3,7 @@ import type { Tx } from "@/db";
 import { DEFAULT_OVERSELL_PERCENT } from "@/lib/domain";
 
 /** Next per-tenant sequence value. The upsert locks the counter row, so concurrent callers never collide. */
-export async function nextNumber(tx: Tx, tenantId: string, key: "booking" | "invoice" | "voyage" | "inquiry" | "shipment" | "quote" | "freight_invoice"): Promise<number> {
+export async function nextNumber(tx: Tx, tenantId: string, key: "booking" | "invoice" | "voyage" | "inquiry" | "shipment" | "quote" | "freight_invoice" | "warehouse_receipt"): Promise<number> {
   // Raw on purpose: Prisma's upsert is not always a single atomic INSERT ... ON CONFLICT.
   const [row] = await tx.$queryRaw<{ value: number }[]>`
     insert into counters (tenant_id, key, value) values (${tenantId}::uuid, ${key}, 1)

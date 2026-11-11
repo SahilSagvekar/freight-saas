@@ -20,7 +20,7 @@ export default async function PackingListPage({ params }: PageProps<"/app/shipme
 
   return (
     <>
-      <DocToolbar backHref={`/app/shipments/${s.id}`} backLabel={formatShipmentNo(s.shipmentNo)} printLabel="Print packing list" />
+      <DocToolbar pdf={{ doc: "packing-list", id: s.id }} backHref={`/app/shipments/${s.id}`} backLabel={formatShipmentNo(s.shipmentNo)} printLabel="Print packing list" />
       <article className={DOC_SHEET}>
         <Letterhead company={d.company} title="Packing list" number={formatShipmentNo(s.shipmentNo)} sub={s.customerRef ? `Your ref. ${s.customerRef}` : undefined} />
         <div className="mt-4 grid grid-cols-2 [&>*]:-mt-px [&>*]:-ml-px">

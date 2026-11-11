@@ -21,7 +21,7 @@ export default async function CommercialInvoicePage({ params }: PageProps<"/app/
 
   return (
     <>
-      <DocToolbar backHref={`/app/shipments/${s.id}`} backLabel={formatShipmentNo(s.shipmentNo)} printLabel="Print commercial invoice" />
+      <DocToolbar pdf={{ doc: "commercial-invoice", id: s.id }} backHref={`/app/shipments/${s.id}`} backLabel={formatShipmentNo(s.shipmentNo)} printLabel="Print commercial invoice" />
       <article className={DOC_SHEET}>
         <Letterhead company={d.company} title="Commercial invoice" number={formatShipmentNo(s.shipmentNo)} sub={s.customerRef ? `Ref. ${s.customerRef}` : undefined} />
         <div className="mt-4 grid grid-cols-2 [&>*]:-mt-px [&>*]:-ml-px">

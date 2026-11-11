@@ -9,7 +9,7 @@ import { toMinor } from "@/lib/money";
 import { requireWrite } from "./auth";
 import type { ActionResult } from "./booking-actions";
 import { BookingError } from "./bookings";
-import { setTenantSetting } from "./shared";
+import { audit, setTenantSetting } from "./shared";
 import { assertWithinPlan } from "./billing";
 import { createVoyage } from "./voyages";
 
@@ -135,6 +135,7 @@ export async function saveFreightSettingsAction(f: FormData): Promise<ActionResu
       validDays: z.coerce.number().int().min(1, "Quotes must be valid for at least 1 day").max(365),
       dueDays: z.coerce.number().int().min(0, "Enter 0 or more days").max(365),
       invoiceNote: z.string().trim().max(1000),
+      currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, "Choose a currency").optional(),
     })
     .safeParse({
       address: text(f, "address"),
@@ -146,6 +147,7 @@ export async function saveFreightSettingsAction(f: FormData): Promise<ActionResu
       validDays: text(f, "validDays") || "14",
       dueDays: text(f, "dueDays") || "14",
       invoiceNote: text(f, "invoiceNote"),
+      currency: text(f, "currency") || undefined,
     });
   if (!p.success) return { ok: false, error: first(p) };
   const d = p.data;
@@ -159,5 +161,11 @@ export async function saveFreightSettingsAction(f: FormData): Promise<ActionResu
     await setTenantSetting(tx, c.tenantId, "quoteValidDays", d.validDays);
     await setTenantSetting(tx, c.tenantId, "invoiceDueDays", d.dueDays);
     await setTenantSetting(tx, c.tenantId, "invoiceNote", d.invoiceNote);
+    // The app role can't write tenant columns other than display settings, so the currency goes through the admin connection,
+    // scoped to the signed-in workspace that `guarded` has already checked.
+    if (d.currency && d.currency !== c.currency) {
+      await adminDb().tenant.update({ where: { id: c.tenantId }, data: { baseCurrency: d.currency } });
+      await audit(tx, { tenantId: c.tenantId, actorId: c.actorId, action: "tenant.currency", entity: "tenant", entityId: c.tenantId, before: { currency: c.currency }, after: { currency: d.currency } });
+    }
   }, "Saved");
 }

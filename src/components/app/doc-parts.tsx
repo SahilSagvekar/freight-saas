@@ -1,14 +1,18 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { PdfButton } from "@/components/app/pdf-button";
 import { PrintButton } from "@/components/print-button";
 import type { Party } from "@/lib/shipment";
 
-export function DocToolbar({ backHref, backLabel, printLabel }: { backHref: string; backLabel: string; printLabel: string }) {
+export function DocToolbar({ backHref, backLabel, printLabel, pdf }: { backHref: string; backLabel: string; printLabel: string; pdf?: ComponentProps<typeof PdfButton> }) {
   return (
     <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
       <Link href={backHref} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft className="size-4" aria-hidden />{backLabel}</Link>
-      <PrintButton label={printLabel} />
+      <div className="flex flex-wrap gap-2">
+        {pdf && <PdfButton {...pdf} />}
+        <PrintButton label={printLabel} />
+      </div>
     </div>
   );
 }

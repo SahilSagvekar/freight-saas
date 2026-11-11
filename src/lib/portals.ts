@@ -50,7 +50,7 @@ export function homeFor(perms: Perms, kind: WorkspaceKind = "ferry"): string | n
   }
 }
 
-export type NavIcon = "dashboard" | "voyages" | "bookings" | "review" | "settings" | "desk" | "team" | "reports" | "checkin" | "billing" | "inquiries" | "shipments" | "quotes" | "invoices" | "data";
+export type NavIcon = "dashboard" | "voyages" | "bookings" | "review" | "settings" | "desk" | "team" | "reports" | "checkin" | "billing" | "inquiries" | "shipments" | "quotes" | "invoices" | "data" | "warehouse";
 export type NavEntry = { href: string; label: string; icon: NavIcon };
 
 /** Sidebar links for a set of permissions. Each link appears only when its page would let the person in. */
@@ -62,6 +62,7 @@ export function navFor(perms: Perms, kind: WorkspaceKind = "ferry"): NavEntry[] 
     if (has(perms, "booking.create")) items.push({ href: "/app/inquiries", label: "Inquiries", icon: "inquiries" });
     if (has(perms, "booking.create")) items.push({ href: "/app/quotes", label: "Quotes", icon: "quotes" });
     if (has(perms, "booking.view")) items.push({ href: "/app/shipments", label: "Shipments", icon: "shipments" });
+    if (has(perms, "booking.view")) items.push({ href: "/app/warehouse", label: "Warehouse", icon: "warehouse" });
     if (has(perms, "invoice.view")) items.push({ href: "/app/invoices", label: "Invoices", icon: "invoices" });
     if (has(perms, "settings.manage")) items.push({ href: "/app/data", label: "Import & export", icon: "data" });
     if (has(perms, "team.manage")) items.push({ href: "/app/team", label: "Team", icon: "team" });

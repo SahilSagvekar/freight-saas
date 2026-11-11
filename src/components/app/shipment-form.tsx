@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencySelect } from "@/components/app/currency-select";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -32,8 +33,9 @@ function PartyFields({ id, title, hint, value, onChange, errors, required }: { i
 const TRANSPORT_ORDER: TransportFieldKey[] = ["carrier", "vesselOrFlight", "voyageNo", "masterNo", "houseNo", "containerNo", "sealNo"];
 const MAX_LEN: Record<TransportFieldKey, number> = { carrier: 120, vesselOrFlight: 120, voyageNo: 60, masterNo: 60, houseNo: 60, containerNo: 60, sealNo: 60 };
 
-export function ShipmentFormView({ initial, shipmentId, currency }: { initial: ShipmentForm; shipmentId: string | null; currency: string }) {
+export function ShipmentFormView({ initial, shipmentId, currency: startCurrency, receiptLabels = {} }: { initial: ShipmentForm; shipmentId: string | null; currency: string; receiptLabels?: Record<string, string> }) {
   const router = useRouter();
+  const [currency, setCurrency] = useState(startCurrency);
   const [f, setF] = useState<ShipmentForm>(initial);
   const [nextKey, setNextKey] = useState(initial.packages.reduce((m, p) => Math.max(m, p.key), 0) + 1);
   const [error, setError] = useState<string | null>(null);
@@ -119,11 +121,12 @@ export function ShipmentFormView({ initial, shipmentId, currency }: { initial: S
 
       <Card>
         <CardHeader title="3. Packages" description="One line per kind of package. Weight is the total for the line, in kg; size is per piece, in cm." />
+        <CardBody className="border-b border-line pb-4"><div className="max-w-xs"><CurrencySelect id="shp-currency" value={currency} onChange={setCurrency} hint="For declared values on this shipment." /></div></CardBody>
         <ul className="divide-y divide-line">
           {f.packages.map((p, i) => (
             <li key={p.key} className="space-y-3 p-5">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-medium">Line {i + 1}</p>
+                <p className="text-sm font-medium">Line {i + 1}{p.receiptId && receiptLabels[p.receiptId] && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-800">From {receiptLabels[p.receiptId]}</span>}</p>
                 <Button type="button" size="sm" variant="ghost" aria-label={`Remove package line ${i + 1}`} disabled={f.packages.length === 1} onClick={() => removePkg(p.key)}><Trash2 className="size-4" /></Button>
               </div>
               <div className="grid gap-3 sm:grid-cols-4">
