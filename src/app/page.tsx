@@ -1,8 +1,9 @@
-// test
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DEFAULT_FOUNDING_CAP as FOUNDING_N, PRICING, FREIGHT_PLAN, TRIAL_DAYS } from "@/lib/plans";
 import { APP_NAME } from "@/lib/utils";
 import { body, display } from "./_landing/fonts";
+import { FoundingCounter } from "./_landing/founding-counter";
 import { FreightDemo } from "./_landing/freight-demo";
 import { MiniBol, MiniInvoice, MiniLabel, MiniPackingList } from "./_landing/mini-docs";
 
@@ -36,7 +37,7 @@ const COMPARE = [
   { q: "Time to get started", suite: "Often weeks of setup and training", sheets: "Today", us: "An afternoon" },
   { q: "Typing per job", suite: "Once, across many screens", sheets: "Again for every document", us: "Once" },
   { q: "Customer tracking", suite: "Usually an extra module", sheets: "Phone calls and emails", us: "A link and a QR code" },
-  { q: "Cost", suite: "Priced for large forwarders", sheets: "Free, plus your hours", us: "Free during the pilot" },
+  { q: "Cost", suite: "Priced for large forwarders", sheets: "Free, plus your hours", us: `$${PRICING.standardUsd}/month, flat` },
 ];
 
 const FAQ = [
@@ -45,7 +46,8 @@ const FAQ = [
   { q: "Is our data kept separate from other companies?", a: "Yes. Separation is enforced inside the database itself, not just in the app, so one company can never see another's shipments." },
   { q: "Can we bring in our existing jobs, and get our data out?", a: "Yes. Import shipments from a spreadsheet, and export shipments and inquiries to CSV whenever you like." },
   { q: "Does it work with our currency and time zone?", a: "Yes. Each company sets its own currency and time zone when it signs up." },
-  { q: "What happens after the pilot?", a: "You aren't charged during the pilot. Before it ends we agree a price with you, and nothing is charged without your OK." },
+  { q: "What does it cost, and what happens after the trial?", a: `You get ${TRIAL_DAYS} days free with no card. After that it is $${PRICING.standardUsd}/month for your whole team (up to ${FREIGHT_PLAN.maxUsers} people). Founding customers pay $${PRICING.introUsd}/month for their first ${PRICING.introCycles * 30} days, then $${PRICING.standardUsd}/month, and that price stays. If you don't subscribe, your account becomes read-only and your data stays safe and exportable.` },
+  { q: "Can we cancel, and is there a refund?", a: "Cancel any time from the billing page. Founding customers also have our money-back guarantee: if it isn't working for you, tell us and we'll refund what you've paid." },
 ];
 
 const solid = "inline-flex h-12 items-center justify-center rounded-md bg-navy-900 px-6 text-base font-medium text-white transition-colors hover:bg-navy-800 active:bg-navy-950 motion-reduce:transition-none";
@@ -67,7 +69,7 @@ function Mark() {
 // Signed-in visitors are redirected by src/proxy.ts, so this page reads no cookies and is prerendered at build time.
 export default function Home() {
   const contact = process.env.CONTACT_EMAIL ?? "support@example.com";
-  const talk = `mailto:${contact}?subject=Harborline%20pilot`;
+  const talk = `mailto:${contact}?subject=Harborline`;
 
   return (
     <div className={`${body.className} bg-[#eef1ee] text-navy-900`}>
@@ -80,9 +82,10 @@ export default function Home() {
           <nav className="flex items-center gap-5 text-sm font-medium">
             <a href="#how" className="hidden text-muted hover:text-navy-900 md:block">How it works</a>
             <a href="#documents" className="hidden text-muted hover:text-navy-900 md:block">Documents</a>
+            <a href="#pricing" className="hidden text-muted hover:text-navy-900 md:block">Pricing</a>
             <a href="#faq" className="hidden text-muted hover:text-navy-900 md:block">FAQ</a>
             <Link href="/login" className="hover:underline">Sign in</Link>
-            <Link href="/signup" className="hidden h-9 items-center rounded-md bg-navy-900 px-4 text-white hover:bg-navy-800 sm:inline-flex">Join the free pilot</Link>
+            <Link href="/signup" className="hidden h-9 items-center rounded-md bg-navy-900 px-4 text-white hover:bg-navy-800 sm:inline-flex">Start free trial</Link>
           </nav>
         </div>
       </header>
@@ -97,10 +100,10 @@ export default function Home() {
             From the inquiry on your website to the quote, the Bill of Lading, the cargo labels and the paid invoice, without copying a field between Word, Excel and email.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
-            <Link href="/signup" className={solid}>Join the free pilot</Link>
+            <Link href="/signup" className={solid}>Start your {TRIAL_DAYS}-day free trial</Link>
             <a href="#how" className={outline}>See how it works</a>
           </div>
-          <p className="mt-4 text-sm text-muted">Free while we build it with our first forwarders. No card needed.</p>
+          <p className="mt-4 text-sm text-muted">No card needed. <FoundingCounter /> · ${PRICING.introUsd}/month for your first {PRICING.introCycles * 30} days, then ${PRICING.standardUsd}/month.</p>
         </div>
         <FreightDemo />
       </section>
@@ -198,33 +201,30 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="pilot" className="bg-navy-900 py-20 text-white lg:py-28">
+      <section id="pricing" className="scroll-mt-8 bg-navy-900 py-20 text-white lg:py-28">
         <div className="mx-auto grid max-w-6xl gap-12 px-6 lg:grid-cols-12">
           <div className="lg:col-span-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#f7a07b]">The pilot</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#f7a07b]">Pricing</p>
             <h2 className={`${display.className} mt-3 text-[clamp(2.5rem,5.5vw,4rem)] font-semibold leading-[0.92] tracking-tight text-balance`}>
-              We are onboarding a small group of forwarders, free.
+              One plan. One price. Your whole team.
             </h2>
+            <p className="mt-6 text-5xl font-semibold">${PRICING.standardUsd}<span className="text-xl font-normal text-white/70">/month</span></p>
+            <p className="mt-2 text-white/80">Up to {FREIGHT_PLAN.maxUsers} people. {TRIAL_DAYS}-day free trial, no card needed. Cancel any time.</p>
+            <ul className="mt-6 space-y-2 text-white/80">
+              {FREIGHT_PLAN.features.map((f) => <li key={f}>{f}</li>)}
+            </ul>
           </div>
-          <div className="grid gap-8 sm:grid-cols-2 lg:col-span-6">
-            <div>
-              <p className={`${display.className} text-2xl font-semibold`}>You get</p>
-              <ul className="mt-3 space-y-2 text-white/80">
-                <li>The full product, free during the pilot</li>
-                <li>Setup done with you, on a call</li>
-                <li>A direct line to the person building it</li>
-              </ul>
+          <div className="grid gap-8 lg:col-span-6">
+            <div className="rounded-lg border border-white/25 p-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#f7a07b]"><FoundingCounter /></p>
+              <p className={`${display.className} mt-2 text-3xl font-semibold`}>Founding offer</p>
+              <p className="mt-3 text-white/80">
+                The first {FOUNDING_N} forwarders pay <strong className="text-white">${PRICING.introUsd}/month for their first {PRICING.introCycles * 30} days</strong>, then ${PRICING.standardUsd}/month, locked in. Applied automatically when you sign up. No setup fee. Money-back guarantee.
+              </p>
+              <p className="mt-4 text-sm text-white/70">In return we ask you to run real shipments through it, join a short feedback call every two weeks, and share a testimonial if you are happy.</p>
             </div>
-            <div>
-              <p className={`${display.className} text-2xl font-semibold`}>We ask</p>
-              <ul className="mt-3 space-y-2 text-white/80">
-                <li>Run real shipments through it</li>
-                <li>A short feedback call every two weeks</li>
-                <li>Tell us what is missing</li>
-              </ul>
-            </div>
-            <div className="flex flex-wrap gap-3 sm:col-span-2">
-              <Link href="/signup" className="inline-flex h-12 items-center justify-center rounded-md bg-white px-6 text-base font-medium text-navy-900 transition-colors hover:bg-white/90 motion-reduce:transition-none">Join the free pilot</Link>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/signup" className="inline-flex h-12 items-center justify-center rounded-md bg-white px-6 text-base font-medium text-navy-900 transition-colors hover:bg-white/90 motion-reduce:transition-none">Start your {TRIAL_DAYS}-day free trial</Link>
               <a href={talk} className="inline-flex h-12 items-center justify-center rounded-md border border-white/35 px-6 text-base font-medium text-white transition-colors hover:bg-white/10 motion-reduce:transition-none">Email us first</a>
             </div>
           </div>

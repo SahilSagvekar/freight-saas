@@ -4,7 +4,7 @@ export const metadata = { title: "Terms of service" };
 
 export default function TermsPage() {
   return (
-    <LegalShell title="Terms of service" updated="October 2026">
+    <LegalShell title="Terms of service" updated="November 2026">
       <p>These terms cover your use of Harborline, a booking and manifest service for ferry and freight operators. By creating an account you agree to them on behalf of your business.</p>
       <h2>Your account</h2>
       <ul>
@@ -15,10 +15,15 @@ export default function TermsPage() {
       <p>Bookings, passenger details, manifests and prices you enter belong to you. We use them only to run the service for you. You can export them at any time and ask us to delete them when you leave.</p>
       <h2>Subscriptions and payment</h2>
       <ul>
+        <li>Every new account starts with a 14-day free trial. No card is needed. If you don&apos;t subscribe when it ends, the account becomes read-only and your data is kept.</li>
+        <li>The Freight plan is $149 per month for your team. Founding customers pay $49 per month for their first 60 days and $149 per month after that, for as long as they stay subscribed. Prices are in US dollars; taxes are added where required.</li>
         <li>Plans renew monthly until cancelled. Cancel any time from the billing page; access continues to the end of the paid period.</li>
+        <li>Payments are processed by our payment provider, which acts as the seller of record and may show its own name on your statement.</li>
         <li>If a payment fails we will email you. After a grace period the account becomes read-only, and your data is kept.</li>
         <li>Online ticket payments are processed by our payment provider. Fees are shown before you turn them on.</li>
       </ul>
+      <h2>Refunds</h2>
+      <p>Founding customers have a money-back guarantee: if Harborline isn&apos;t working for you, email us and we will refund the payments you have made. Other customers can ask for a refund of their latest payment by emailing us, and we will consider each request fairly. Refunds go back to the original payment method.</p>
       <h2>Safety and your passengers</h2>
       <p>Harborline helps you keep records. It does not replace your legal duties for passenger counts, vessel capacity, dangerous goods or crew rules. You remain responsible for those.</p>
       <h2>Availability</h2>
