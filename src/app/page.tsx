@@ -47,7 +47,7 @@ const FAQ = [
   { q: "Can we bring in our existing jobs, and get our data out?", a: "Yes. Import shipments from a spreadsheet, and export shipments and inquiries to CSV whenever you like." },
   { q: "Does it work with our currency and time zone?", a: "Yes. Each company sets its own currency and time zone when it signs up." },
   { q: "What does it cost, and what happens after the trial?", a: `You get ${TRIAL_DAYS} days free with no card. After that it is $${PRICING.standardUsd}/month for your whole team (up to ${FREIGHT_PLAN.maxUsers} people). Founding customers pay $${PRICING.introUsd}/month for their first ${PRICING.introCycles * 30} days, then $${PRICING.standardUsd}/month, and that price stays. If you don't subscribe, your account becomes read-only and your data stays safe and exportable.` },
-  { q: "Can we cancel, and is there a refund?", a: "Cancel any time from the billing page. Founding customers also have our money-back guarantee: if it isn't working for you, tell us and we'll refund what you've paid." },
+  { q: "Can we cancel, and is there a refund?", a: "Cancel any time from the billing page. Every payment has our 30-day money-back guarantee: if Harborline isn't working for you, email us within 30 days of paying and we'll refund that payment." },
 ];
 
 const solid = "inline-flex h-12 items-center justify-center rounded-md bg-navy-900 px-6 text-base font-medium text-white transition-colors hover:bg-navy-800 active:bg-navy-950 motion-reduce:transition-none";
@@ -219,7 +219,7 @@ export default function Home() {
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#f7a07b]"><FoundingCounter /></p>
               <p className={`${display.className} mt-2 text-3xl font-semibold`}>Founding offer</p>
               <p className="mt-3 text-white/80">
-                The first {FOUNDING_N} forwarders pay <strong className="text-white">${PRICING.introUsd}/month for their first {PRICING.introCycles * 30} days</strong>, then ${PRICING.standardUsd}/month, locked in. Applied automatically when you sign up. No setup fee. Money-back guarantee.
+                The first {FOUNDING_N} forwarders pay <strong className="text-white">${PRICING.introUsd}/month for their first {PRICING.introCycles * 30} days</strong>, then ${PRICING.standardUsd}/month, locked in. Applied automatically when you sign up. No setup fee. 30-day money-back guarantee.
               </p>
               <p className="mt-4 text-sm text-white/70">In return we ask you to run real shipments through it, join a short feedback call every two weeks, and share a testimonial if you are happy.</p>
             </div>

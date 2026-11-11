@@ -23,7 +23,7 @@ export default function TermsPage() {
         <li>Online ticket payments are processed by our payment provider. Fees are shown before you turn them on.</li>
       </ul>
       <h2>Refunds</h2>
-      <p>Founding customers have a money-back guarantee: if Harborline isn&apos;t working for you, email us and we will refund the payments you have made. Other customers can ask for a refund of their latest payment by emailing us, and we will consider each request fairly. Refunds go back to the original payment method.</p>
+      <p>Every payment has a 30-day money-back guarantee. If Harborline isn&apos;t working for you, email us within 30 days of the payment and we will refund it in full. After 30 days, payments are not refundable, but you can cancel at any time and will not be charged again. Refunds go back to the original payment method.</p>
       <h2>Safety and your passengers</h2>
       <p>Harborline helps you keep records. It does not replace your legal duties for passenger counts, vessel capacity, dangerous goods or crew rules. You remain responsible for those.</p>
       <h2>Availability</h2>
