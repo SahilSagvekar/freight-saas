@@ -6,7 +6,7 @@ import { APP_NAME } from "@/lib/utils";
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1fr_28rem]">
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-navy-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <section className="relative hidden overflow-hidden bg-gradient-to-br from-iris-600 via-iris-700 to-deep p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="flex items-center gap-2.5 text-lg font-semibold">
           <span className="flex size-9 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/25"><Package className="size-5" aria-hidden /></span>
           {APP_NAME}

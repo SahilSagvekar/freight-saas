@@ -45,6 +45,25 @@
   --color-danger-600: #c62f2f;
   --color-danger-700: #a12424;
 
+
+  /* Landing page: electric "iris" blue, a light aqua accent, and a deep navy. */
+  --color-iris-50: #eef0ff;
+  --color-iris-100: #e1e4ff;
+  --color-iris-200: #c6ccff;
+  --color-iris-300: #a3abff;
+  --color-iris-500: #4352f7;
+  --color-iris-600: #3240e8;
+  --color-iris-700: #2731c4;
+  --color-iris-800: #1f279a;
+  --color-aqua-50: #effbfe;
+  --color-aqua-100: #dcf5fc;
+  --color-aqua-200: #b6eaf8;
+  --color-aqua-300: #8bdcf2;
+  --color-aqua-400: #5cc9e8;
+  --color-mint-100: #dbf6ea;
+  --color-lilac-100: #e6e8fd;
+  --color-deep: #0c1f3d;
+
   --shadow-card: 0 1px 2px rgb(15 27 45 / 0.04), 0 1px 3px rgb(15 27 45 / 0.04);
   --shadow-pop: 0 8px 24px rgb(15 27 45 / 0.12);
   --radius-card: 0.75rem;
