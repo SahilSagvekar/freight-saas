@@ -6,9 +6,9 @@ import { APP_NAME } from "@/lib/utils";
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1fr_28rem]">
-      <section className="relative hidden overflow-hidden bg-navy-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <section className="relative hidden overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-navy-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="flex items-center gap-2.5 text-lg font-semibold">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-brand-500"><Package className="size-5" aria-hidden /></span>
+          <span className="flex size-9 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/25"><Package className="size-5" aria-hidden /></span>
           {APP_NAME}
         </div>
         <div className="max-w-md">
@@ -16,7 +16,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           <p className="mt-4 text-brand-200">Inquiries, quotes, shipments, Bills of Lading, labels, tracking and invoices, all from one record.</p>
         </div>
         <p className="text-sm text-brand-300/70">Built for freight forwarders.</p>
-        <div aria-hidden className="pointer-events-none absolute -bottom-40 -right-40 size-[28rem] rounded-full bg-brand-500/15" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-40 -right-40 size-[28rem] rounded-full bg-brand-400/20 blur-2xl" />
       </section>
       <section className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
