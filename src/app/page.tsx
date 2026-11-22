@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -22,6 +22,7 @@ import { body } from "./_landing/fonts";
 import { FoundingCounter } from "./_landing/founding-counter";
 import { FreightDemo } from "./_landing/freight-demo";
 import { MiniBol, MiniInvoice, MiniLabel, MiniPackingList } from "./_landing/mini-docs";
+import { Reveal } from "./_landing/reveal";
 
 export const metadata: Metadata = {
   title: { absolute: "Harborline · freight forwarding software for small teams" },
@@ -75,9 +76,11 @@ const FAQ = [
 
 const wrap = "mx-auto max-w-6xl px-6";
 const pill = "inline-flex h-10 whitespace-nowrap items-center justify-center gap-2 rounded-full px-5 text-[14px] font-medium transition-colors motion-reduce:transition-none";
-const btnPrimary = `${pill} bg-iris-600 text-white hover:bg-iris-700`;
+const btnPrimary = `${pill} land-shine bg-iris-600 text-white hover:bg-iris-700`;
 const btnLight = `${pill} bg-white text-deep ring-1 ring-line hover:ring-iris-300`;
-const btnAqua = `${pill} bg-aqua-300 text-deep hover:bg-aqua-200`;
+const btnAqua = `${pill} land-shine bg-aqua-300 text-deep hover:bg-aqua-200`;
+/** Stagger delay for an animated element, read by the --d CSS variable in globals.css. */
+const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 const heading = "text-[clamp(2rem,4.2vw,3.25rem)] font-normal leading-[1.12] tracking-[-0.02em] text-deep text-balance";
 
 /* ------------------------------------------------------------ small pieces */
@@ -101,13 +104,13 @@ function Title({ first, accent, as: Tag = "h2", className = "" }: { first: React
 }
 
 /** A soft blue and mint glow behind a block. Purely decorative. */
-function Glow({ className }: { className: string }) {
-  return <div aria-hidden className={`pointer-events-none absolute rounded-full blur-3xl ${className}`} />;
+function Glow({ className, slow = false }: { className: string; slow?: boolean }) {
+  return <div aria-hidden className={`pointer-events-none absolute rounded-full blur-3xl ${slow ? "land-drift-slow" : "land-drift"} ${className}`} />;
 }
 
 /** Section wrapper. Keeps the spacing of each block; the `side` prop only nudges padding so layouts stay aligned. */
 function Rail({ children, className = "" }: { side: "left" | "right"; children: ReactNode; className?: string }) {
-  return <div className={`relative ${className}`}>{children}</div>;
+  return <div data-reveal className={`relative ${className}`}>{children}</div>;
 }
 
 /** Our own banner graphic: a stack of shipping containers drawn as blocks. */
@@ -123,7 +126,7 @@ function ContainerStack({ className = "" }: { className?: string }) {
       {rows.map((row, y) =>
         row.map((on, x) =>
           on ? (
-            <g key={`${x}-${y}`}>
+            <g key={`${x}-${y}`} className="land-bob" style={d((x * 2 + y) * 350)}>
               <rect x={x * 50 + 2} y={y * 40 + 2} width="46" height="36" rx="3" className="fill-aqua-300" opacity={0.55 + ((x + y) % 3) * 0.2} />
               {[10, 20, 30].map((dx) => (
                 <rect key={dx} x={x * 50 + 2 + dx} y={y * 40 + 8} width="2" height="24" className="fill-deep" opacity="0.18" />
@@ -165,6 +168,7 @@ export default function Home() {
 
   return (
     <div className={`${body.className} overflow-x-clip bg-white text-deep`}>
+      <Reveal />
       {/* Header */}
       <header className="sticky top-0 z-40 bg-white/85 backdrop-blur">
         <div className={`${wrap} flex h-16 items-center justify-between gap-6`}>
@@ -188,29 +192,30 @@ export default function Home() {
         <Glow className="left-1/2 top-10 h-72 w-[42rem] -translate-x-1/2 bg-iris-100/70" />
         <Glow className="left-[60%] top-40 h-56 w-80 bg-mint-100/80" />
         <div className={`${wrap} relative pt-16 text-center lg:pt-24`}>
-          <div className="mb-6 flex justify-center"><Chip>Freight forwarding software · air, ocean, road</Chip></div>
-          <Title as="h1" first="Type the freight job once." accent="Every document follows." className="mx-auto max-w-4xl text-[clamp(2.5rem,5.6vw,4.25rem)]" />
-          <p className="mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-muted">
+          <div className="land-in mb-6 flex justify-center" style={d(0)}><Chip><span className="land-dot mr-2 inline-block size-1.5 rounded-full bg-iris-600 align-middle" aria-hidden />Freight forwarding software · air, ocean, road</Chip></div>
+          <div className="land-in" style={d(100)}><Title as="h1" first="Type the freight job once." accent="Every document follows." className="mx-auto max-w-4xl text-[clamp(2.5rem,5.6vw,4.25rem)]" /></div>
+          <p className="land-in mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-muted" style={d(220)}>
             From the inquiry on your website to the quote, Bill of Lading, cargo labels, tracking link and paid invoice, in one simple system built for small forwarding teams.
           </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href="/signup" className={btnPrimary}>Start {TRIAL_DAYS}-day free trial</Link>
+          <div className="land-in mt-8 flex flex-wrap justify-center gap-3" style={d(340)}>
+            <Link href="/signup" className={`${btnPrimary} group`}>Start {TRIAL_DAYS}-day free trial<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden /></Link>
             <a href="#how" className={btnLight}>See how it works</a>
           </div>
-          <p className="mt-4 font-mono text-[12px] text-subtle">No card needed · <FoundingCounter /></p>
+          <p className="land-in mt-4 font-mono text-[12px] text-subtle" style={d(440)}>No card needed · <FoundingCounter /></p>
         </div>
 
-        <div className={`${wrap} relative mt-14`}>
+        <div className={`${wrap} land-in relative mt-14`} style={d(520)}>
           <div className="relative overflow-hidden rounded-2xl bg-iris-600 p-4 sm:p-10">
-            <div aria-hidden className="absolute inset-0 opacity-25 [background-image:linear-gradient(to_right,rgb(255_255_255/0.25)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.25)_1px,transparent_1px)] [background-size:48px_48px]" />
-            <div aria-hidden className="absolute -right-24 -top-24 size-80 rounded-full bg-aqua-300/30 blur-3xl" />
+            <div aria-hidden className="land-grid absolute inset-0 opacity-25 [background-image:linear-gradient(to_right,rgb(255_255_255/0.25)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.25)_1px,transparent_1px)] [background-size:48px_48px]" />
+            <div aria-hidden className="land-drift absolute -right-24 -top-24 size-80 rounded-full bg-aqua-300/30 blur-3xl" />
+            <div aria-hidden className="land-drift-slow absolute -bottom-28 -left-20 size-72 rounded-full bg-white/10 blur-3xl" />
             <div className="relative mx-auto grid max-w-5xl items-center gap-10 lg:grid-cols-[1fr_30rem]">
               <div className="hidden text-white lg:block">
                 <Chip tone="dark">Interactive demo</Chip>
                 <p className="mt-4 text-3xl font-light leading-tight tracking-tight">Click through a real job, from inquiry to labels.</p>
                 <p className="mt-4 text-iris-100">Pick air, ocean or road and step through it. This is the actual product, with sample data.</p>
               </div>
-              <div className="rounded-xl bg-white shadow-[0_30px_80px_-30px_rgb(12_31_61/0.6)]">
+              <div className="rounded-xl bg-white shadow-[0_30px_80px_-30px_rgb(12_31_61/0.6)] transition-transform duration-500 hover:-translate-y-1 motion-reduce:transition-none">
                 <FreightDemo />
               </div>
             </div>
@@ -236,10 +241,10 @@ export default function Home() {
                 <Chip>Modes</Chip>
                 <p className="mt-4 text-2xl font-normal leading-snug tracking-tight">Built for small teams.<br /><span className="text-iris-600">Ready for every lane.</span></p>
                 <div className="mt-6 flex flex-wrap gap-2">
-                  {[["Air", "HAWB · MAWB · 167 kg/m³"], ["Ocean", "HBL · MBL · container and seal"], ["Road", "Consignment note · door to door"]].map(([m, d]) => (
-                    <div key={m} className="rounded-xl bg-white/80 px-4 py-3 shadow-card backdrop-blur">
+                  {[["Air", "HAWB · MAWB · 167 kg/m³"], ["Ocean", "HBL · MBL · container and seal"], ["Road", "Consignment note · door to door"]].map(([m, detail], i) => (
+                    <div key={m} data-reveal style={d(200 + i * 120)} className="land-bob rounded-xl bg-white/80 px-4 py-3 shadow-card backdrop-blur">
                       <p className="font-mono text-[12px] text-iris-700">{m}</p>
-                      <p className="mt-0.5 text-sm text-muted">{d}</p>
+                      <p className="mt-0.5 text-sm text-muted">{detail}</p>
                     </div>
                   ))}
                 </div>
@@ -260,14 +265,14 @@ export default function Home() {
             <p className="mx-auto mt-4 max-w-xl text-muted">Six parts that work as one, so the details you enter at the start carry all the way to the invoice.</p>
           </div>
           <div className="mt-12 grid gap-3 sm:grid-cols-2">
-            {SOLUTIONS.map(({ icon: Icon, title, text, href }) => (
-              <a key={title} href={href} className="group flex min-h-48 flex-col rounded-2xl bg-gradient-to-br from-white to-iris-50/70 p-6 ring-1 ring-iris-100/70 transition-shadow hover:shadow-pop motion-reduce:transition-none">
+            {SOLUTIONS.map(({ icon: Icon, title, text, href }, i) => (
+              <a key={title} href={href} data-reveal style={d((i % 2) * 90 + Math.floor(i / 2) * 60)} className="group flex min-h-48 flex-col rounded-2xl bg-gradient-to-br from-white to-iris-50/70 p-6 ring-1 ring-iris-100/70 transition-[box-shadow,translate] duration-300 hover:-translate-y-1 hover:shadow-pop hover:ring-iris-200 motion-reduce:transition-none">
                 <div className="flex items-start justify-between gap-4">
                   <h3 className="text-lg font-normal text-deep">{title}</h3>
                   <ArrowRight className="size-4 shrink-0 text-subtle transition-transform group-hover:translate-x-1 group-hover:text-iris-600 motion-reduce:transition-none" aria-hidden />
                 </div>
                 <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">{text}</p>
-                <Icon className="mt-auto size-5 text-iris-600" strokeWidth={1.5} aria-hidden />
+                <Icon className="mt-auto size-5 text-iris-600 transition-transform duration-300 group-hover:scale-110 motion-reduce:transition-none" strokeWidth={1.5} aria-hidden />
               </a>
             ))}
           </div>
@@ -276,7 +281,7 @@ export default function Home() {
 
       {/* Pricing banner */}
       <section className={`${wrap} mt-20`}>
-        <div className="relative overflow-hidden rounded-2xl bg-deep px-8 py-10 text-white sm:px-12 sm:py-14">
+        <div data-reveal className="relative overflow-hidden rounded-2xl bg-deep px-8 py-10 text-white sm:px-12 sm:py-14">
           <div className="relative max-w-xl">
             <Chip tone="dark">Simple pricing</Chip>
             <p className="mt-4 text-[clamp(1.75rem,3.4vw,2.5rem)] font-light leading-tight tracking-tight">One flat price for your whole team. No modules to unlock.</p>
@@ -291,7 +296,7 @@ export default function Home() {
       <section className={`${wrap} mt-20`}>
         <Rail side="right" className="pt-6 text-center">
           <p className="flex items-center justify-center gap-4 whitespace-nowrap text-[clamp(2.75rem,9vw,6.5rem)] font-light leading-none tracking-tight">
-            <FileText className="hidden size-[0.6em] text-iris-600 sm:block" strokeWidth={1.25} aria-hidden />5 documents
+            <FileText className="land-bob hidden size-[0.6em] text-iris-600 sm:block" strokeWidth={1.25} aria-hidden />5 documents
           </p>
           <p className="mt-4 text-muted">from a single shipment record, ready to print or save as PDF.</p>
         </Rail>
@@ -312,8 +317,8 @@ export default function Home() {
               </div>
             </div>
             <div className="space-y-3">
-              {REASONS.map(({ icon: Icon, title, text }) => (
-                <div key={title} className="rounded-2xl bg-gradient-to-br from-white to-iris-50/60 p-6 ring-1 ring-iris-100/70">
+              {REASONS.map(({ icon: Icon, title, text }, i) => (
+                <div key={title} data-reveal style={d(i * 100)} className="rounded-2xl bg-gradient-to-br from-white to-iris-50/60 p-6 ring-1 ring-iris-100/70 transition-[box-shadow,translate] duration-300 hover:-translate-y-0.5 hover:shadow-pop motion-reduce:transition-none">
                   <Icon className="size-5 text-iris-600" strokeWidth={1.5} aria-hidden />
                   <p className="mt-3 font-normal text-deep">{title}</p>
                   <p className="mt-1 text-sm leading-relaxed text-muted">{text}</p>
@@ -331,7 +336,7 @@ export default function Home() {
           <Title first="Five steps." accent="One record, start to paid." className="mt-4 max-w-3xl" />
           <ol className="mt-12 grid gap-3 md:grid-cols-5">
             {FLOW.map((s, i) => (
-              <li key={s.title} className="rounded-2xl bg-[#f6f7fb] p-5">
+              <li key={s.title} data-reveal style={d(i * 110)} className="rounded-2xl bg-[#f6f7fb] p-5 transition-colors duration-300 hover:bg-iris-50 motion-reduce:transition-none">
                 <span className="font-mono text-[12px] text-iris-600">0{i + 1}</span>
                 <p className="mt-3 text-lg font-normal">{s.title}</p>
                 <p className="mt-1 text-sm leading-relaxed text-muted">{s.text}</p>
@@ -351,13 +356,13 @@ export default function Home() {
             <p className="mx-auto mt-4 max-w-xl text-muted">Carries your company details and your own terms. Print it, or save it as a PDF.</p>
           </div>
           <div className="mt-12 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {DOCS.map(({ name, note, Doc, tone }) => (
-              <figure key={name} className={`flex min-w-0 flex-col rounded-2xl p-5 ${tone}`}>
+            {DOCS.map(({ name, note, Doc, tone }, i) => (
+              <figure key={name} data-reveal style={d(i * 110)} className={`group flex min-w-0 flex-col rounded-2xl p-5 ${tone}`}>
                 <figcaption>
                   <p className="text-[17px] font-normal leading-snug">{name}</p>
                   <p className="mt-1 text-sm leading-snug text-muted">{note}</p>
                 </figcaption>
-                <div className="mt-5 flex aspect-[210/297] items-end justify-center">
+                <div className="mt-5 flex aspect-[210/297] items-end justify-center transition-transform duration-500 group-hover:-translate-y-2 group-hover:-rotate-1 motion-reduce:transition-none">
                   <Doc className={name === "Cargo labels" ? "w-[72%] shadow-card" : "w-full shadow-card"} />
                 </div>
               </figure>
@@ -376,7 +381,7 @@ export default function Home() {
             <p className="mx-auto mt-4 max-w-xl text-muted">Every option is the full Freight plan: all features, up to {FREIGHT_PLAN.maxUsers} people, no setup fee, 30-day money-back guarantee.</p>
           </div>
           <div className="mt-12 grid gap-3 lg:grid-cols-3">
-            <div className="flex flex-col rounded-2xl bg-white p-7 ring-1 ring-line">
+            <div data-reveal style={d(0)} className="flex flex-col rounded-2xl bg-white p-7 ring-1 ring-line transition-[box-shadow,translate] duration-300 hover:-translate-y-1 hover:shadow-pop motion-reduce:transition-none">
               <Chip>Try it first</Chip>
               <p className="mt-5 text-xl font-normal">Free trial</p>
               <p className="mt-3"><span className="text-5xl font-light tracking-tight">$0</span><span className="text-muted"> · {TRIAL_DAYS} days</span></p>
@@ -384,7 +389,7 @@ export default function Home() {
               <Link href="/signup" className={`${btnLight} mt-8`}>Start free trial</Link>
             </div>
 
-            <div className="relative flex flex-col overflow-hidden rounded-2xl bg-iris-600 p-7 text-white">
+            <div data-reveal style={d(120)} className="relative flex flex-col overflow-hidden rounded-2xl bg-iris-600 p-7 text-white transition-[box-shadow,translate] duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_-20px_rgb(22_97_214/0.6)] motion-reduce:transition-none">
               <ContainerStack className="absolute -right-10 -top-6 w-44 opacity-40" />
               <div className="relative">
                 <Chip tone="dark"><FoundingCounter /></Chip>
@@ -398,7 +403,7 @@ export default function Home() {
               <Link href="/signup" className={`${btnAqua} relative mt-8`}>Claim a founding spot</Link>
             </div>
 
-            <div className="flex flex-col rounded-2xl bg-white p-7 ring-1 ring-line">
+            <div data-reveal style={d(240)} className="flex flex-col rounded-2xl bg-white p-7 ring-1 ring-line transition-[box-shadow,translate] duration-300 hover:-translate-y-1 hover:shadow-pop motion-reduce:transition-none">
               <Chip>For the whole team</Chip>
               <p className="mt-5 text-xl font-normal">{FREIGHT_PLAN.name}</p>
               <p className="mt-3"><span className="text-5xl font-light tracking-tight">${PRICING.standardUsd}</span><span className="text-muted">/month</span></p>
@@ -414,7 +419,7 @@ export default function Home() {
 
       {/* Founding note, in place of customer quotes until we have them */}
       <section className={`${wrap} mt-20`}>
-        <div className="grid gap-3 lg:grid-cols-[1fr_18rem]">
+        <div data-reveal className="grid gap-3 lg:grid-cols-[1fr_18rem]">
           <div className="rounded-2xl bg-aqua-200 p-8 sm:p-10">
             <p className="text-[clamp(1.4rem,2.6vw,1.9rem)] font-light leading-snug tracking-tight text-deep">
               We&apos;re looking for our first {FOUNDING_N} forwarding teams. Run your real shipments through Harborline, tell us what slows you down, and we&apos;ll build it with you.
@@ -444,13 +449,13 @@ export default function Home() {
               <p className="mt-4 text-sm text-muted">Something else? <a href={talk} className="text-iris-600 hover:underline">Email us</a>.</p>
             </div>
             <div className="space-y-2">
-              {FAQ.map((f) => (
-                <details key={f.q} className="group rounded-xl bg-white px-5 py-4 ring-1 ring-line open:ring-iris-200">
+              {FAQ.map((f, i) => (
+                <details key={f.q} data-reveal style={d(i * 60)} className="group rounded-xl bg-white px-5 py-4 ring-1 ring-line transition-shadow hover:shadow-card open:ring-iris-200">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-[15px] text-deep marker:hidden [&::-webkit-details-marker]:hidden">
                     {f.q}
                     <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full ring-1 ring-iris-600 text-iris-600 transition-transform group-open:rotate-45 motion-reduce:transition-none"><Plus className="size-3" /></span>
                   </summary>
-                  <p className="mt-3 max-w-[62ch] text-sm leading-relaxed text-muted">{f.a}</p>
+                  <p className="land-in mt-3 max-w-[62ch] text-sm leading-relaxed text-muted">{f.a}</p>
                 </details>
               ))}
             </div>
@@ -460,7 +465,7 @@ export default function Home() {
 
       {/* Call to action */}
       <section className={`${wrap} mt-20`}>
-        <div className="relative overflow-hidden rounded-2xl bg-iris-600 px-8 py-12 text-white sm:px-12">
+        <div data-reveal className="relative overflow-hidden rounded-2xl bg-iris-600 px-8 py-12 text-white sm:px-12">
           <div className="relative max-w-xl">
             <p className="text-[clamp(1.75rem,3.4vw,2.5rem)] font-light leading-tight tracking-tight">Send your first quote today.</p>
             <p className="mt-3 text-iris-100">{TRIAL_DAYS}-day free trial. No card. Your data exportable any time.</p>
