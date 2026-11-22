@@ -87,3 +87,30 @@ export function shipmentStatusEmail(p: { operator: string; shipmentNo: string; s
     html: shell(`Shipment ${p.shipmentNo}: ${p.statusLabel}`, note ? [line, note] : [line], { label: "Track this shipment", url: p.url }, p.operator),
   };
 }
+
+export function quoteSentEmail(p: { operator: string; quoteNo: string; route: string; total: string; url: string; replyTo?: string }): Email {
+  const intro = `${p.operator} has sent you a freight quote (${p.quoteNo}) for ${p.route}.`;
+  const action = `The quote is for ${p.total}. Open it to review the details and accept or decline.`;
+  return {
+    subject: `Your freight quote from ${p.operator}: ${p.quoteNo}`,
+    text: `${intro}\n\n${action}\n\n${p.url}\n\n${p.operator}\n`,
+    html: shell(`Your quote from ${p.operator}`, [intro, action], { label: "Review the quote", url: p.url }, p.operator),
+  };
+}
+
+export function quoteAcceptedEmail(p: { operator: string; quoteNo: string; acceptedBy: string; route: string; total: string; url: string }): Email {
+  return {
+    subject: `Quote accepted: ${p.quoteNo}`,
+    text: `${p.acceptedBy} accepted quote ${p.quoteNo} (${p.route}, ${p.total}).\n\nOpen it in Harborline:\n${p.url}\n`,
+    html: shell(`Quote ${p.quoteNo} accepted`, [`${p.acceptedBy} accepted the quote for ${p.route} (${p.total}).`, "You can now create a shipment from this quote."], { label: "Open quote", url: p.url }),
+  };
+}
+
+export function quoteDeclinedEmail(p: { operator: string; quoteNo: string; route: string; reason?: string | null; url: string }): Email {
+  const extra = p.reason ? `Reason given: "${p.reason}"` : "No reason was given.";
+  return {
+    subject: `Quote declined: ${p.quoteNo}`,
+    text: `Quote ${p.quoteNo} (${p.route}) was declined by the customer.\n\n${extra}\n\nOpen it in Harborline:\n${p.url}\n`,
+    html: shell(`Quote ${p.quoteNo} declined`, [`Quote ${p.quoteNo} for ${p.route} was declined.`, extra], { label: "Open quote", url: p.url }),
+  };
+}

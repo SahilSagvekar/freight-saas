@@ -43,6 +43,9 @@ model Tenant {
   stripeSubscriptionId String?   @map("stripe_subscription_id")
   /// The operator's own connected Stripe account (ticket payments go straight to it).
   stripeAccountId      String?   @unique @map("stripe_account_id")
+  /// Unique alias for inbound email routing, e.g. "island-ferries". Combined with INBOUND_EMAIL_DOMAIN.
+  /// Null means the inbound email feature is disabled for this tenant. Set by the platform, never by tenant code.
+  inboundAlias         String?   @unique @map("inbound_alias")
 
   roles           Role[]
   memberships     Membership[]
@@ -466,8 +469,10 @@ model Inquiry {
   status      String    @default("NEW")
   /// Private to staff; never shown to the visitor.
   notes       String?
-  /// FORM | STAFF
+  /// FORM | STAFF | EMAIL. EMAIL means the inquiry was created from a pasted or inbound email.
   source      String    @default("FORM")
+  /// The raw pasted or forwarded email text; kept for reference when source = EMAIL. Max ~12 000 chars.
+  sourceText  String?   @map("source_text")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -599,6 +604,21 @@ model Quote {
   notes           String?
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  /// Set when the quote email is sent to the customer. Cleared on re-send.
+  sentAt          DateTime? @map("sent_at") @db.Timestamptz(6)
+  /// Set the first time the customer opens the /q/<code> link (while status is SENT).
+  viewedAt        DateTime? @map("viewed_at") @db.Timestamptz(6)
+  /// Set when the customer clicks Accept.
+  acceptedAt      DateTime? @map("accepted_at") @db.Timestamptz(6)
+  /// Full name the customer entered on the accept form.
+  acceptedByName  String?   @map("accepted_by_name")
+  /// IP address of the accept request (from x-forwarded-for).
+  acceptedIp      String?   @map("accepted_ip")
+  /// Reason the customer gave when declining (optional).
+  declineReason   String?   @map("decline_reason")
+  /// SHA-256 of the quote terms at the moment it was sent; checked on accept.
+  termsHash       String?   @map("terms_hash")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
