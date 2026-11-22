@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 /**
@@ -8,6 +9,8 @@ import { useEffect } from "react";
  * Elements opt in with a `data-reveal` attribute and can set a stagger with the `--d` CSS variable.
  */
 export function Reveal() {
+  // Lives in the shared marketing layout, so it re-runs on every page change to pick up the new page's sections.
+  const pathname = usePathname();
   useEffect(() => {
     const root = document.documentElement;
     const items = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
@@ -36,6 +39,6 @@ export function Reveal() {
       io.disconnect();
       root.classList.remove("land-js");
     };
-  }, []);
+  }, [pathname]);
   return null;
 }
