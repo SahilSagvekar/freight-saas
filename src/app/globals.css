@@ -45,6 +45,25 @@
   --color-danger-600: #c62f2f;
   --color-danger-700: #a12424;
 
+
+  /* Landing page: an ocean blue ("iris" tokens), a sea-green accent ("aqua" tokens), and a deep navy. */
+  --color-iris-50: #eef5ff;
+  --color-iris-100: #dbeafe;
+  --color-iris-200: #bcd6fb;
+  --color-iris-300: #8ebcf6;
+  --color-iris-500: #2a78e4;
+  --color-iris-600: #1661d6;
+  --color-iris-700: #114fb0;
+  --color-iris-800: #0f418c;
+  --color-aqua-50: #effcf9;
+  --color-aqua-100: #d6f6f0;
+  --color-aqua-200: #aeeee2;
+  --color-aqua-300: #7fe0cf;
+  --color-aqua-400: #45c9b4;
+  --color-mint-100: #dbf6ea;
+  --color-lilac-100: #e6e8fd;
+  --color-deep: #0c1f3d;
+
   --shadow-card: 0 1px 2px rgb(15 27 45 / 0.04), 0 1px 3px rgb(15 27 45 / 0.04);
   --shadow-pop: 0 8px 24px rgb(15 27 45 / 0.12);
   --radius-card: 0.75rem;

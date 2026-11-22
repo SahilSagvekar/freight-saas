@@ -75,7 +75,7 @@ export function FreightDemo() {
               >
                 <span className="font-mono text-[10px] tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                 <span className={`${display.className} max-w-full truncate text-[15px] font-semibold sm:text-lg`}>{label}</span>
-                <span aria-hidden className={cn("absolute inset-x-0 bottom-0 h-0.5 transition-colors motion-reduce:transition-none", step === i ? "bg-[#f2733f]" : "bg-transparent")} />
+                <span aria-hidden className={cn("absolute inset-x-0 bottom-0 h-0.5 transition-colors motion-reduce:transition-none", step === i ? "bg-brand-600" : "bg-transparent")} />
               </button>
             </li>
           ))}
@@ -90,7 +90,7 @@ export function FreightDemo() {
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <p className={`${display.className} text-3xl font-semibold leading-none`}>{DEMO.inquiryNo}</p>
-                <span className="rounded-full bg-[#fde3d6] px-2.5 py-0.5 text-xs font-semibold text-[#9a3a12]">New</span>
+                <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">New</span>
               </div>
               <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-sm">
                 <dt className="text-muted">From</dt><dd>Priya Shah, {DEMO.shipper}</dd>
@@ -118,7 +118,7 @@ export function FreightDemo() {
                 <Party label="Shipper" name={DEMO.shipper} addr={DEMO.shipperAddr} />
                 <Party label="Consignee" name={DEMO.consignee} addr={DEMO.consigneeAddr} />
               </div>
-              <div className="rounded-md bg-[#f1f3f0] p-3 text-sm">
+              <div className="rounded-md bg-canvas p-3 text-sm">
                 <p className="font-medium">12 × {job.unit} · {job.size}</p>
                 <p className="mt-0.5 text-xs text-muted tabular-nums">{job.kg} kg gross · {job.cbm} m³ · HS {job.hs} · {job.conveyance.join(" · ")}</p>
               </div>
@@ -148,7 +148,7 @@ export function FreightDemo() {
             <div key="trk" className="demo-in flex h-full flex-col gap-4">
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-sm text-muted">What your customer sees at the tracking link</p>
-                <span className="rounded-full bg-[#fde3d6] px-2.5 py-0.5 text-xs font-semibold text-[#9a3a12]">{STATUSES[status]}</span>
+                <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">{STATUSES[status]}</span>
               </div>
               <ol className="relative flex flex-col gap-2.5 pl-6">
                 <span aria-hidden className="absolute bottom-1.5 left-[7px] top-1.5 w-px bg-navy-900/15" />
@@ -158,7 +158,7 @@ export function FreightDemo() {
                       aria-hidden
                       className={cn(
                         "absolute -left-6 top-0.5 flex size-[15px] items-center justify-center rounded-full border",
-                        i < status ? "border-navy-900 bg-navy-900 text-white" : i === status ? "border-[#f2733f] bg-[#f2733f] text-white" : "border-navy-900/25 bg-white",
+                        i < status ? "border-navy-900 bg-navy-900 text-white" : i === status ? "border-brand-600 bg-brand-600 text-white" : "border-navy-900/25 bg-white",
                       )}
                     >
                       {i < status && <Check className="size-2.5" strokeWidth={3} />}
