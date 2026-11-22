@@ -74,7 +74,7 @@ const FAQ = [
 /* ------------------------------------------------------------------- styles */
 
 const wrap = "mx-auto max-w-6xl px-6";
-const pill = "inline-flex h-10 whitespace-nowrap items-center justify-center gap-2 rounded-full px-5 font-mono text-[13px] font-medium transition-colors motion-reduce:transition-none";
+const pill = "inline-flex h-10 whitespace-nowrap items-center justify-center gap-2 rounded-full px-5 text-[14px] font-medium transition-colors motion-reduce:transition-none";
 const btnPrimary = `${pill} bg-iris-600 text-white hover:bg-iris-700`;
 const btnLight = `${pill} bg-white text-deep ring-1 ring-line hover:ring-iris-300`;
 const btnAqua = `${pill} bg-aqua-300 text-deep hover:bg-aqua-200`;
@@ -85,7 +85,7 @@ const heading = "text-[clamp(2rem,4.2vw,3.25rem)] font-normal leading-[1.12] tra
 /** The small monospace label that sits above each section title. */
 function Chip({ children, tone = "light" }: { children: ReactNode; tone?: "light" | "dark" }) {
   return (
-    <span className={`inline-block w-fit rounded-[4px] px-2 py-1 font-mono text-[11px] leading-none ${tone === "dark" ? "bg-white/10 text-aqua-200" : "bg-[#f0f1f4] text-[#4b5565]"}`}>
+    <span className={`inline-block w-fit rounded-full px-3 py-1 text-[12px] font-medium leading-none ${tone === "dark" ? "bg-white/10 text-aqua-200" : "bg-iris-50 text-iris-700 ring-1 ring-iris-100"}`}>
       {children}
     </span>
   );
@@ -105,19 +105,9 @@ function Glow({ className }: { className: string }) {
   return <div aria-hidden className={`pointer-events-none absolute rounded-full blur-3xl ${className}`} />;
 }
 
-/**
- * The thin light-blue rail that frames each block of the page, with a short blue tick where it meets the next one.
- * `side` picks which edge the rail runs down, so the line zig-zags as you scroll.
- */
-function Rail({ side, children, className = "" }: { side: "left" | "right"; children: ReactNode; className?: string }) {
-  const edge = side === "left" ? "border-l rounded-tl-3xl" : "border-r rounded-tr-3xl";
-  const tick = side === "left" ? "left-10" : "right-10";
-  return (
-    <div className={`relative border-t border-aqua-200 ${edge} ${className}`}>
-      <span aria-hidden className={`absolute -top-px h-0.5 w-6 bg-iris-600 ${tick}`} />
-      {children}
-    </div>
-  );
+/** Section wrapper. Keeps the spacing of each block; the `side` prop only nudges padding so layouts stay aligned. */
+function Rail({ children, className = "" }: { side: "left" | "right"; children: ReactNode; className?: string }) {
+  return <div className={`relative ${className}`}>{children}</div>;
 }
 
 /** Our own banner graphic: a stack of shipping containers drawn as blocks. */
@@ -179,7 +169,7 @@ export default function Home() {
       <header className="sticky top-0 z-40 bg-white/85 backdrop-blur">
         <div className={`${wrap} flex h-16 items-center justify-between gap-6`}>
           <Logo />
-          <nav className="hidden items-center gap-7 font-mono text-[12px] text-[#3b4556] md:flex">
+          <nav className="hidden items-center gap-7 text-[14px] text-[#3b4556] md:flex">
             <a href="#solutions" className="hover:text-iris-600">Solutions</a>
             <a href="#how" className="hover:text-iris-600">How it works</a>
             <a href="#documents" className="hover:text-iris-600">Documents</a>
@@ -230,7 +220,7 @@ export default function Home() {
 
       {/* Modes */}
       <section className={`${wrap} mt-24`}>
-        <Rail side="right" className="pr-6 pt-14 lg:pr-10">
+        <Rail side="right" className="pt-6">
           <div className="grid items-center gap-10 lg:grid-cols-2">
             <div>
               <Chip>Every mode</Chip>
@@ -263,7 +253,7 @@ export default function Home() {
       <section id="solutions" className={`${wrap} relative mt-24 scroll-mt-20`}>
         <Glow className="left-1/4 top-24 h-80 w-96 bg-iris-100/60" />
         <Glow className="right-10 top-60 h-72 w-80 bg-mint-100/70" />
-        <Rail side="left" className="relative pl-6 pt-14 lg:pl-10">
+        <Rail side="left" className="relative pt-6">
           <div className="text-center">
             <Chip>Solutions</Chip>
             <Title first="Everything a forwarding job needs." accent="Nothing it doesn't." className="mx-auto mt-4 max-w-3xl" />
@@ -299,7 +289,7 @@ export default function Home() {
 
       {/* Big number */}
       <section className={`${wrap} mt-20`}>
-        <Rail side="right" className="pb-4 pr-6 pt-14 text-center lg:pr-10">
+        <Rail side="right" className="pt-6 text-center">
           <p className="flex items-center justify-center gap-4 whitespace-nowrap text-[clamp(2.75rem,9vw,6.5rem)] font-light leading-none tracking-tight">
             <FileText className="hidden size-[0.6em] text-iris-600 sm:block" strokeWidth={1.25} aria-hidden />5 documents
           </p>
@@ -310,7 +300,7 @@ export default function Home() {
       {/* Why */}
       <section className={`${wrap} relative mt-20`}>
         <Glow className="left-1/2 top-20 h-96 w-96 bg-iris-100/60" />
-        <Rail side="left" className="relative pl-6 pt-14 lg:pl-10">
+        <Rail side="left" className="relative pt-6">
           <div className="grid gap-12 lg:grid-cols-2">
             <div>
               <Chip>Why Harborline</Chip>
@@ -336,7 +326,7 @@ export default function Home() {
 
       {/* How it works */}
       <section id="how" className={`${wrap} mt-20 scroll-mt-20`}>
-        <Rail side="right" className="pr-6 pt-14 lg:pr-10">
+        <Rail side="right" className="pt-6">
           <Chip>How it works</Chip>
           <Title first="Five steps." accent="One record, start to paid." className="mt-4 max-w-3xl" />
           <ol className="mt-12 grid gap-3 md:grid-cols-5">
@@ -354,7 +344,7 @@ export default function Home() {
       {/* Documents */}
       <section id="documents" className={`${wrap} relative mt-20 scroll-mt-20`}>
         <Glow className="right-1/4 top-32 h-72 w-96 bg-aqua-100/70" />
-        <Rail side="left" className="relative pl-6 pt-14 lg:pl-10">
+        <Rail side="left" className="relative pt-6">
           <div className="text-center">
             <Chip>The paperwork</Chip>
             <Title first="The documents your customers expect," accent="filled in for you." className="mx-auto mt-4 max-w-3xl" />
@@ -379,7 +369,7 @@ export default function Home() {
       {/* Pricing */}
       <section id="pricing" className={`${wrap} relative mt-20 scroll-mt-20`}>
         <Glow className="left-1/3 top-28 h-80 w-[36rem] bg-iris-100/60" />
-        <Rail side="right" className="relative pr-6 pt-14 lg:pr-10">
+        <Rail side="right" className="relative pt-6">
           <div className="text-center">
             <Chip>Pricing</Chip>
             <Title first="One plan." accent="Three ways to start." className="mt-4" />
@@ -425,7 +415,7 @@ export default function Home() {
       {/* Founding note, in place of customer quotes until we have them */}
       <section className={`${wrap} mt-20`}>
         <div className="grid gap-3 lg:grid-cols-[1fr_18rem]">
-          <div className="rounded-2xl bg-aqua-300 p-8 sm:p-10">
+          <div className="rounded-2xl bg-aqua-200 p-8 sm:p-10">
             <p className="text-[clamp(1.4rem,2.6vw,1.9rem)] font-light leading-snug tracking-tight text-deep">
               We&apos;re looking for our first {FOUNDING_N} forwarding teams. Run your real shipments through Harborline, tell us what slows you down, and we&apos;ll build it with you.
             </p>
@@ -447,7 +437,7 @@ export default function Home() {
 
       {/* FAQ */}
       <section id="faq" className={`${wrap} mt-20 scroll-mt-20`}>
-        <Rail side="left" className="pl-6 pt-14 lg:pl-10">
+        <Rail side="left" className="pt-6">
           <div className="grid gap-10 lg:grid-cols-[18rem_1fr]">
             <div>
               <h2 className="text-[clamp(1.9rem,3.2vw,2.5rem)] font-normal leading-tight tracking-tight">Frequently asked questions</h2>

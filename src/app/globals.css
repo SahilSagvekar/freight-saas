@@ -46,20 +46,20 @@
   --color-danger-700: #a12424;
 
 
-  /* Landing page: electric "iris" blue, a light aqua accent, and a deep navy. */
-  --color-iris-50: #eef0ff;
-  --color-iris-100: #e1e4ff;
-  --color-iris-200: #c6ccff;
-  --color-iris-300: #a3abff;
-  --color-iris-500: #4352f7;
-  --color-iris-600: #3240e8;
-  --color-iris-700: #2731c4;
-  --color-iris-800: #1f279a;
-  --color-aqua-50: #effbfe;
-  --color-aqua-100: #dcf5fc;
-  --color-aqua-200: #b6eaf8;
-  --color-aqua-300: #8bdcf2;
-  --color-aqua-400: #5cc9e8;
+  /* Landing page: an ocean blue ("iris" tokens), a sea-green accent ("aqua" tokens), and a deep navy. */
+  --color-iris-50: #eef5ff;
+  --color-iris-100: #dbeafe;
+  --color-iris-200: #bcd6fb;
+  --color-iris-300: #8ebcf6;
+  --color-iris-500: #2a78e4;
+  --color-iris-600: #1661d6;
+  --color-iris-700: #114fb0;
+  --color-iris-800: #0f418c;
+  --color-aqua-50: #effcf9;
+  --color-aqua-100: #d6f6f0;
+  --color-aqua-200: #aeeee2;
+  --color-aqua-300: #7fe0cf;
+  --color-aqua-400: #45c9b4;
   --color-mint-100: #dbf6ea;
   --color-lilac-100: #e6e8fd;
   --color-deep: #0c1f3d;
