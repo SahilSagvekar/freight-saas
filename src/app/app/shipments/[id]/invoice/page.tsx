@@ -14,7 +14,7 @@ export default async function CommercialInvoicePage({ params }: PageProps<"/app/
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const d = await withTenant(auth.tenantId, (tx) => loadShipmentDoc(tx, auth.tenant.name, id));
+  const d = await withTenant(auth, (tx) => loadShipmentDoc(tx, auth.tenant.name, id));
   if (!d) notFound();
   const { s, lines, totals } = d;
   const missing = lines.filter((l) => !l.declaredValue).length;

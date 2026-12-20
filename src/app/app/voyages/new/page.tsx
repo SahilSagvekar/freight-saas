@@ -10,7 +10,7 @@ export const metadata = { title: "Schedule voyage" };
 
 export default async function NewVoyagePage() {
   const auth = await requirePermission("voyage.manage");
-  const { boats, ports } = await withTenant(auth.tenantId, async (tx) => ({ boats: await tx.vessel.findMany({ orderBy: { name: "asc" } }), ports: await tx.location.findMany({ orderBy: { name: "asc" } }) }));
+  const { boats, ports } = await withTenant(auth, async (tx) => ({ boats: await tx.vessel.findMany({ orderBy: { name: "asc" } }), ports: await tx.location.findMany({ orderBy: { name: "asc" } }) }));
   return (
     <>
       <PageHeader title="Schedule a voyage" />

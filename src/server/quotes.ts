@@ -1,9 +1,9 @@
 import type { Tx } from "@/db";
 import { Prisma } from "@/generated/prisma/client";
-import { canMoveQuote, computeTotals, QUOTE_STATUS_LABELS, QUOTE_STATUSES, type QuoteStatus } from "@/lib/freight-billing";
+import { belowMinimumMargin, canMoveQuote, computeTotals, linesOf, marginBp, storedLines, QUOTE_STATUS_LABELS, QUOTE_STATUSES, type QuoteStatus } from "@/lib/freight-billing";
 import type { QuoteInput } from "@/lib/schemas";
 import { parseDay, type ShipmentMode } from "@/lib/shipment";
-import { audit, nextNumber } from "./shared";
+import { audit, getTenantConfig, nextNumber } from "./shared";
 import { createShipment } from "./shipments";
 
 type Ctx = { tenantId: string; actorId: string | null };
@@ -22,7 +22,8 @@ function quoteData(input: QuoteInput) {
     validUntil: parseDay(input.validUntil),
     currency: input.currency,
     taxBp: input.taxBp,
-    lines: t.lines.map((l) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice })) satisfies Prisma.InputJsonValue,
+    lines: storedLines(t) satisfies Prisma.InputJsonValue,
+    costTotal: t.cost,
     subtotal: t.subtotal,
     taxTotal: t.tax,
     total: t.total,
@@ -32,7 +33,7 @@ function quoteData(input: QuoteInput) {
 
 export async function createQuote(tx: Tx, ctx: Ctx, input: QuoteInput) {
   const quoteNo = await nextNumber(tx, ctx.tenantId, "quote");
-  const row = await tx.quote.create({ data: { tenantId: ctx.tenantId, quoteNo, inquiryId: input.inquiryId ?? null, ...quoteData(input) } });
+  const row = await tx.quote.create({ data: { tenantId: ctx.tenantId, quoteNo, inquiryId: input.inquiryId ?? null, createdBy: ctx.actorId, ...quoteData(input) } });
   await audit(tx, { tenantId: ctx.tenantId, actorId: ctx.actorId, action: "quote.create", entity: "quote", entityId: row.id, after: { quoteNo, total: row.total } });
   // Quoting an inquiry that is still new moves it along, so the inbox shows what has been dealt with.
   if (input.inquiryId) {
@@ -68,6 +69,10 @@ export async function setQuoteStatus(tx: Tx, ctx: Ctx, id: string, to: string): 
   const row = await tx.quote.findUnique({ where: { id }, select: { status: true } });
   if (!row) return { ok: false, error: "That quote no longer exists." };
   if (!canMoveQuote(row.status, to)) return { ok: false, error: `A ${QUOTE_STATUS_LABELS[row.status as QuoteStatus]?.toLowerCase() ?? row.status} quote can't be marked ${QUOTE_STATUS_LABELS[to as QuoteStatus]?.toLowerCase() ?? to}.` };
+  if (to === "SENT" || to === "ACCEPTED") {
+    const margin = await quoteMarginCheck(tx, id);
+    if (margin) return { ok: false, error: margin };
+  }
   await tx.quote.update({ where: { id }, data: { status: to, updatedAt: new Date() } });
   await audit(tx, { tenantId: ctx.tenantId, actorId: ctx.actorId, action: "quote.status", entity: "quote", entityId: id, before: { status: row.status }, after: { status: to } });
   return { ok: true };
@@ -108,4 +113,15 @@ export async function createShipmentFromQuote(tx: Tx, ctx: Ctx, quoteId: string)
   await tx.quote.update({ where: { id: quoteId }, data: { shipmentId: row.id, status: "ACCEPTED", updatedAt: new Date() } });
   await audit(tx, { tenantId: ctx.tenantId, actorId: ctx.actorId, action: "quote.status", entity: "quote", entityId: quoteId, before: { status: q.status }, after: { status: "ACCEPTED" } });
   return { id: row.id, created: true };
+}
+
+/** The error to show when a quote's margin is under the workspace minimum, or null when it is fine (or has no costs). */
+export async function quoteMarginCheck(tx: Tx, id: string): Promise<string | null> {
+  const q = await tx.quote.findUnique({ where: { id }, select: { lines: true, taxBp: true } });
+  if (!q) return null;
+  const { minMarginBp } = await getTenantConfig(tx);
+  const t = computeTotals(linesOf(q.lines), q.taxBp);
+  if (!belowMinimumMargin(t, minMarginBp)) return null;
+  const sell = t.lines.filter((l) => l.costAmount !== null).reduce((n, l) => n + l.amount, 0);
+  return `This quote's margin is ${marginBp(sell, t.cost) / 100}%, below your minimum of ${minMarginBp / 100}%. Raise the prices, or lower the minimum under Settings → Pricing.`;
 }

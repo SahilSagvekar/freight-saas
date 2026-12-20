@@ -9,7 +9,7 @@ export const metadata = { title: "New booking" };
 export default async function NewBookingPage({ searchParams }: PageProps<"/app/bookings/new">) {
   const auth = await requirePermission("booking.create");
   const { voyage } = await searchParams;
-  const data = await withTenant(auth.tenantId, bookingFormData);
+  const data = await withTenant(auth, bookingFormData);
   return (
     <>
       <PageHeader title="New booking" description="Passengers, vehicles and cargo on one booking." />

@@ -7,7 +7,7 @@ import { withTenant } from "@/db";
 import { billFormFrom } from "@/lib/billing-form";
 import { dayString } from "@/lib/shipment";
 import { requirePermission } from "@/server/auth";
-import { formatQuoteNo } from "@/server/shared";
+import { formatQuoteNo, getTenantConfig } from "@/server/shared";
 
 export const metadata = { title: "Edit quote" };
 
@@ -15,14 +15,14 @@ export default async function EditQuotePage({ params }: PageProps<"/app/quotes/[
   const auth = await requirePermission("booking.create");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const q = await withTenant(auth.tenantId, (tx) => tx.quote.findUnique({ where: { id } }));
+  const { q, minMarginBp } = await withTenant(auth, async (tx) => ({ q: await tx.quote.findUnique({ where: { id } }), minMarginBp: (await getTenantConfig(tx)).minMarginBp }));
   if (!q) notFound();
   if (q.status === "ACCEPTED") redirect(`/app/quotes/${q.id}`);
   const initial = billFormFrom(q, { mode: q.mode, origin: q.origin, destination: q.destination, validUntil: dayString(q.validUntil) });
   return (
     <>
       <PageHeader back={<Link href={`/app/quotes/${q.id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft className="size-4" aria-hidden />{formatQuoteNo(q.quoteNo)}</Link>} title={`Edit ${formatQuoteNo(q.quoteNo)}`} />
-      <BillingFormView kind="quote" initial={initial} docId={q.id} currency={q.currency} links={{ inquiryId: q.inquiryId }} />
+      <BillingFormView kind="quote" initial={initial} docId={q.id} currency={q.currency} links={{ inquiryId: q.inquiryId }} minMarginBp={minMarginBp} />
     </>
   );
 }

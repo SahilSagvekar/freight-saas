@@ -31,7 +31,7 @@ export default async function DashboardPage() {
 
   if (auth.tenant.workspaceKind === "freight") return <FreightDashboard auth={auth} />;
 
-  const { stats, voyages } = await withTenant(auth.tenantId, async (tx) => ({
+  const { stats, voyages } = await withTenant(auth, async (tx) => ({
     stats: await dashboardStats(tx, auth.tenant.timeZone),
     voyages: await listUpcomingVoyages(tx, { limit: 6 }),
   }));

@@ -18,7 +18,7 @@ export default async function InquiriesPage({ searchParams }: { searchParams: Pr
   const { status } = await searchParams;
   const auth = await requirePermission("booking.create");
   const active = INQUIRY_STATUSES.find((s) => s === status);
-  const { rows, counts } = await withTenant(auth.tenantId, async (tx) => ({ rows: await listInquiries(tx, { status: active }), counts: await inquiryCounts(tx) }));
+  const { rows, counts } = await withTenant(auth, async (tx) => ({ rows: await listInquiries(tx, { status: active }), counts: await inquiryCounts(tx) }));
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const tab = "rounded-full px-3 py-1.5 text-sm font-medium transition-colors";
 

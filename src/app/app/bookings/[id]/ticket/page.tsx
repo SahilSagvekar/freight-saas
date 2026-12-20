@@ -13,7 +13,7 @@ export default async function TicketPage({ params }: PageProps<"/app/bookings/[i
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const ticket = await withTenant(auth.tenantId, (tx) => loadTicket(tx, auth.tenantId, id));
+  const ticket = await withTenant(auth, (tx) => loadTicket(tx, auth.tenantId, id));
   if (!ticket) notFound();
   return (
     <>

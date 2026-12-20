@@ -87,3 +87,32 @@ export function shipmentStatusEmail(p: { operator: string; shipmentNo: string; s
     html: shell(`Shipment ${p.shipmentNo}: ${p.statusLabel}`, note ? [line, note] : [line], { label: "Track this shipment", url: p.url }, p.operator),
   };
 }
+
+export function rateRequestEmail(p: { operator: string; recipient: string; no: string; route: string; mode: string; cargo: string; details: string[]; replyBy: string | null; url: string; notes: string | null }): Email {
+  const intro = `${p.operator} would like your price for ${p.mode.toLowerCase()} ${p.route}.`;
+  const lines = [`Cargo: ${p.cargo}`, ...p.details, ...(p.notes ? [`Notes: ${p.notes}`] : [])];
+  const when = p.replyBy ? `Please reply by ${p.replyBy}.` : "Please reply when you can.";
+  return {
+    subject: `Rate request ${p.no}: ${p.route}`,
+    text: `Hi ${p.recipient},\n\n${intro}\n\n${lines.join("\n")}\n\n${when} Send your price here (no login needed):\n\n${p.url}\n`,
+    html: shell(`Rate request ${p.no}`, [`Hi ${p.recipient},`, intro, ...lines, when], { label: "Send my price", url: p.url }, "The link is private to you. You can also decline on the same page."),
+  };
+}
+
+export function portalInviteEmail(p: { name: string; operator: string; url: string; hours: number }): Email {
+  const intro = `${p.operator} has set up an account for you to see your quotes, shipments and invoices, and to ask for new prices.`;
+  const note = `The link works once and expires in ${Math.round(p.hours / 24)} days.`;
+  return {
+    subject: `Your ${p.operator} customer account`,
+    text: `Hi ${p.name},\n\n${intro}\n\nChoose your password:\n\n${p.url}\n\n${note}\n`,
+    html: shell(`Welcome, ${p.name}`, [intro, "Choose your password to get started."], { label: "Choose my password", url: p.url }, note),
+  };
+}
+
+export function portalRequestAlertEmail(p: { operator: string; customer: string; route: string; cargo: string; url: string }): Email {
+  return {
+    subject: `New quote request from ${p.customer}`,
+    text: `${p.customer} asked ${p.operator} for a price through the customer portal.\n\nRoute: ${p.route}\nCargo: ${p.cargo}\n\n${p.url}\n`,
+    html: shell("New quote request", [`${p.customer} asked for a price through your customer portal.`, `Route: ${p.route}`, `Cargo: ${p.cargo}`], { label: "Open the inquiry", url: p.url }),
+  };
+}

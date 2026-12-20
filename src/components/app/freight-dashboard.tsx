@@ -24,7 +24,7 @@ export async function FreightDashboard({ auth }: { auth: AuthContext }) {
   const today = localDateString(new Date(), auth.tenant.timeZone);
   const currency = auth.tenant.baseCurrency;
 
-  const d = await withTenant(auth.tenantId, async (tx) => {
+  const d = await withTenant(auth, async (tx) => {
     // The four count blocks are one query; the two short lists are the only other round trips.
     const counts = await freightDashboardCounts(tx, currency, today);
     const newInquiries = canQuote ? await listInquiries(tx, { status: "NEW", limit: 5 }) : [];

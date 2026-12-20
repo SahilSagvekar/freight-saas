@@ -16,7 +16,7 @@ export default async function EditShipmentPage({ params }: PageProps<"/app/shipm
   const auth = await requirePermission("booking.create");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const data = await withTenant(auth.tenantId, async (tx) => {
+  const data = await withTenant(auth, async (tx) => {
     const s = await getShipment(tx, id);
     return s ? { s, receipts: await tx.warehouseReceipt.findMany({ where: { shipmentId: id }, select: { id: true, receiptNo: true } }) } : null;
   });

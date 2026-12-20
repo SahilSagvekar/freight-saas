@@ -23,7 +23,7 @@ export default async function InquiryDetailPage({ params, searchParams }: PagePr
   const { id } = await params;
   const { mode: modeNote } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const r = await withTenant(auth.tenantId, (tx) => tx.inquiry.findUnique({ where: { id } }));
+  const r = await withTenant(auth, (tx) => tx.inquiry.findUnique({ where: { id } }));
   if (!r) notFound();
   const no = formatInquiryNo(r.inquiryNo);
   const needsMode = !isShipmentMode(r.mode);
@@ -77,7 +77,11 @@ export default async function InquiryDetailPage({ params, searchParams }: PagePr
           </Card>
           <Card>
             <CardHeader title="Price it"  description="Starts a quote with the customer and route filled in." />
-            <CardBody><ButtonLink href={`/app/quotes/new?inquiry=${r.id}`} variant="secondary">Create quote</ButtonLink></CardBody>
+            <CardBody className="flex flex-wrap gap-2">
+              {r.mode !== "UNSURE" && <ButtonLink href={`/app/quotes/instant?${new URLSearchParams({ inquiry: r.id, mode: r.mode, from: r.origin, to: r.destination, ...(r.weightKg ? { kg: String(r.weightKg) } : {}) })}`}>Instant quote from rates</ButtonLink>}
+              <ButtonLink href={`/app/quotes/new?inquiry=${r.id}`} variant="secondary">Blank quote</ButtonLink>
+              {r.mode !== "UNSURE" && <ButtonLink href={`/app/rates/requests/new?${new URLSearchParams({ inquiry: r.id })}`} variant="secondary">Ask carriers</ButtonLink>}
+            </CardBody>
           </Card>
           <Card>
             <CardHeader title="Won this job?" description="Starts a shipment with these details filled in and marks the inquiry won." />

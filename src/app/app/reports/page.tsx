@@ -19,7 +19,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const { date: raw } = await searchParams;
   const today = localDateString(new Date(), auth.tenant.timeZone);
   const date = typeof raw === "string" && raw ? raw : today;
-  const report = await withTenant(auth.tenantId, (tx) => dailyReport(tx, date, auth.tenant.timeZone));
+  const report = await withTenant(auth, (tx) => dailyReport(tx, date, auth.tenant.timeZone));
   const money = (n: number) => formatMoney(n, auth.tenant.baseCurrency, auth.tenant.locale);
 
   return (

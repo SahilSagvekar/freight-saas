@@ -3,7 +3,7 @@ import type { Tx } from "@/db";
 import { DEFAULT_OVERSELL_PERCENT } from "@/lib/domain";
 
 /** Next per-tenant sequence value. The upsert locks the counter row, so concurrent callers never collide. */
-export async function nextNumber(tx: Tx, tenantId: string, key: "booking" | "invoice" | "voyage" | "inquiry" | "shipment" | "quote" | "freight_invoice" | "warehouse_receipt"): Promise<number> {
+export async function nextNumber(tx: Tx, tenantId: string, key: "booking" | "invoice" | "voyage" | "inquiry" | "shipment" | "quote" | "freight_invoice" | "warehouse_receipt" | "rate_request"): Promise<number> {
   // Raw on purpose: Prisma's upsert is not always a single atomic INSERT ... ON CONFLICT.
   const [row] = await tx.$queryRaw<{ value: number }[]>`
     insert into counters (tenant_id, key, value) values (${tenantId}::uuid, ${key}, 1)
@@ -59,6 +59,18 @@ export type TenantConfig = {
   quoteValidDays: number;
   invoiceDueDays: number;
   invoiceNote: string;
+  /** Added to the buy rate to get the sell price in instant quotes, in basis points (1500 = 15%). */
+  defaultMarkupBp: number;
+  /** Quotes with a lower gross margin can't be sent. 0 turns the check off. */
+  minMarginBp: number;
+  /** Customer portal at /portal/<slug>. */
+  portalEnabled: boolean;
+  /** Whether portal customers can get instant prices from your rates. */
+  portalShowPrices: boolean;
+  /** Public freight cost calculator at /calculate/<slug>. */
+  calculatorEnabled: boolean;
+  /** Container/AWB tracking subscriptions included per calendar month before overage. */
+  trackingMonthlyLimit: number;
 };
 
 export async function getTenantConfig(tx: Tx): Promise<TenantConfig> {
@@ -86,6 +98,12 @@ export async function getTenantConfig(tx: Tx): Promise<TenantConfig> {
     quoteValidDays: num("quoteValidDays", 14),
     invoiceDueDays: num("invoiceDueDays", 14),
     invoiceNote: str("invoiceNote", ""),
+    defaultMarkupBp: num("defaultMarkupBp", 1500),
+    minMarginBp: num("minMarginBp", 0),
+    portalEnabled: map.get("portalEnabled") === true,
+    portalShowPrices: map.get("portalShowPrices") === true,
+    calculatorEnabled: map.get("calculatorEnabled") === true,
+    trackingMonthlyLimit: num("trackingMonthlyLimit", 20),
   };
 }
 
@@ -102,5 +120,6 @@ export const formatBookingNo = (config: TenantConfig, n: number) => `${config.bo
 export const formatInquiryNo = (n: number) => `INQ-${String(n).padStart(5, "0")}`;
 export const formatShipmentNo = (n: number) => `SH-${String(n).padStart(5, "0")}`;
 export const formatQuoteNo = (n: number) => `Q-${String(n).padStart(5, "0")}`;
+export const formatRateRequestNo = (n: number) => `RFQ-${String(n).padStart(5, "0")}`;
 export const formatFreightInvoiceNo = (n: number) => `FI-${String(n).padStart(5, "0")}`;
 export const formatInvoiceNo = (config: TenantConfig, n: number) => `${config.invoicePrefix}${String(n).padStart(5, "0")}`;

@@ -22,7 +22,7 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
   const auth = await requirePermission("invoice.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const data = await withTenant(auth.tenantId, async (tx) => {
+  const data = await withTenant(auth, async (tx) => {
     const inv = await tx.freightInvoice.findUnique({ where: { id } });
     return inv ? { inv, config: await getTenantConfig(tx) } : null;
   });

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/app/action-form";
 import { BillDocument } from "@/components/app/bill-document";
+import { OfficePicker } from "@/components/app/office-picker";
 import { QuoteStatusBadge } from "@/components/app/bill-status";
 import { PrintButton } from "@/components/print-button";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -10,7 +11,8 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { withTenant } from "@/db";
 import { MODE_LABELS, type TransportMode } from "@/lib/domain";
 import { formatDate } from "@/lib/format";
-import { nextQuoteStatuses, QUOTE_STATUS_LABELS } from "@/lib/freight-billing";
+import { belowMinimumMargin, computeTotals, linesOf, marginBp, nextQuoteStatuses, QUOTE_STATUS_LABELS } from "@/lib/freight-billing";
+import { formatMoney } from "@/lib/money";
 import { can, requirePermission } from "@/server/auth";
 import { quoteToShipmentAction, setQuoteStatusAction } from "@/server/billing-doc-actions";
 import { formatQuoteNo, formatShipmentNo, getTenantConfig } from "@/server/shared";
@@ -21,14 +23,14 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
   const auth = await requirePermission("booking.create");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const data = await withTenant(auth.tenantId, async (tx) => {
+  const data = await withTenant(auth, async (tx) => {
     const q = await tx.quote.findUnique({ where: { id } });
     if (!q) return null;
     const shipment = q.shipmentId ? await tx.shipment.findUnique({ where: { id: q.shipmentId }, select: { id: true, shipmentNo: true } }) : null;
-    return { q, shipment, config: await getTenantConfig(tx) };
+    return { q, shipment, config: await getTenantConfig(tx), offices: auth.officeId ? [] : await tx.office.findMany({ select: { id: true, name: true, active: true }, orderBy: { name: "asc" } }) };
   });
   if (!data) notFound();
-  const { q, shipment, config } = data;
+  const { q, shipment, config, offices } = data;
   const no = formatQuoteNo(q.quoteNo);
   const subject = encodeURIComponent(`Quote ${no}: ${q.origin} to ${q.destination}`);
   const next = nextQuoteStatuses(q.status);
@@ -57,8 +59,25 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
               )
             )}
             {can(auth, "payment.record") && <ButtonLink href={`/app/invoices/new?quote=${q.id}`} variant="secondary">Create invoice</ButtonLink>}
+            {!auth.officeId && <OfficePicker offices={offices} kind="quote" id={q.id} officeId={q.officeId} />}
           </CardBody>
         </Card>
+        {(() => {
+          const t = computeTotals(linesOf(q.lines), q.taxBp);
+          if (t.costed === 0) return null;
+          const low = belowMinimumMargin(t, config.minMarginBp);
+          return (
+            <Card className="mb-6">
+              <CardBody className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                <span>Cost <strong>{formatMoney(t.cost, q.currency)}</strong></span>
+                <span>Margin <strong className={low ? "text-danger-600" : undefined}>{formatMoney(t.margin, q.currency)} ({marginBp(t.margin + t.cost, t.cost) / 100}%)</strong></span>
+                {t.costed < t.lines.length && <span className="text-muted">{t.lines.length - t.costed} line(s) without a cost</span>}
+                {low && <span className="text-danger-600">Below your {config.minMarginBp / 100}% minimum: it can&apos;t be sent until prices go up.</span>}
+                <span className="text-muted">Only your team sees this.</span>
+              </CardBody>
+            </Card>
+          );
+        })()}
       </div>
       <BillDocument
         title="Quote"

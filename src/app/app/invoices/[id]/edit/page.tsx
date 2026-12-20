@@ -15,7 +15,7 @@ export default async function EditInvoicePage({ params }: PageProps<"/app/invoic
   const auth = await requirePermission("payment.record");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const inv = await withTenant(auth.tenantId, (tx) => tx.freightInvoice.findUnique({ where: { id } }));
+  const inv = await withTenant(auth, (tx) => tx.freightInvoice.findUnique({ where: { id } }));
   if (!inv) notFound();
   if (inv.status !== "UNPAID") redirect(`/app/invoices/${inv.id}`);
   const initial = billFormFrom(inv, { reference: inv.reference ?? "", issuedOn: dayString(inv.issuedOn), dueOn: dayString(inv.dueOn) });

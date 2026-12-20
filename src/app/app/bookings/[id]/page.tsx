@@ -21,7 +21,7 @@ export default async function BookingPage({ params }: PageProps<"/app/bookings/[
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const loaded = await withTenant(auth.tenantId, async (tx) => ({ d: await getBookingDetail(tx, id), config: await getTenantConfig(tx) }));
+  const loaded = await withTenant(auth, async (tx) => ({ d: await getBookingDetail(tx, id), config: await getTenantConfig(tx) }));
   if (!loaded.d) notFound();
   const { booking, voyage, lines, invoice, payments, types } = loaded.d;
   const { config } = loaded;

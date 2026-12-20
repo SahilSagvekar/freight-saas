@@ -13,7 +13,7 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/api/voyages
   if (!can(auth, "booking.view")) return new NextResponse("Not allowed", { status: 403 });
   const { id } = await ctx.params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new NextResponse("Not found", { status: 404 });
-  const data = await withTenant(auth.tenantId, async (tx) => ({ v: await getVoyage(tx, id), rows: await voyageManifest(tx, id), config: await getTenantConfig(tx) }));
+  const data = await withTenant(auth, async (tx) => ({ v: await getVoyage(tx, id), rows: await voyageManifest(tx, id), config: await getTenantConfig(tx) }));
   if (!data.v) return new NextResponse("Not found", { status: 404 });
   const csv = toCsv([
     ["Booking", "Contact", "Type", "Qty", "Item", "Details", "Status", "Received by"],

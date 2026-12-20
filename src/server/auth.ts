@@ -10,6 +10,9 @@ export type AuthContext = {
   userId: string;
   tenantId: string;
   membershipId: string;
+  /** Set when this person belongs to one office or agent: they then see only that office's records. */
+  officeId: string | null;
+  office: { id: string; name: string; kind: string; markupBp: number | null } | null;
   name: string;
   email: string;
   roleName: string;
@@ -37,6 +40,7 @@ export const getAuth = cache(async (): Promise<AuthContext | null> => {
     select: {
       status: true,
       userId: true,
+      office: { select: { id: true, name: true, kind: true, markupBp: true, active: true } },
       role: { select: { permissions: true, name: true } },
       user: { select: { name: true, email: true, sessionsValidFrom: true } },
       tenant: true,
@@ -51,15 +55,18 @@ export const getAuth = cache(async (): Promise<AuthContext | null> => {
       name: found.user.name,
       email: found.user.email,
       sessionsValidFrom: found.user.sessionsValidFrom,
+      office: found.office,
     },
     tenant: found.tenant,
   };
 
-  if (!loaded || loaded.row.status !== "active" || loaded.row.userId !== session.uid || !sessionStillValid(issuedAt, loaded.row.sessionsValidFrom) || loaded.tenant.status !== "active") return null;
+  if (!loaded || loaded.row.status !== "active" || loaded.row.userId !== session.uid || !sessionStillValid(issuedAt, loaded.row.sessionsValidFrom) || loaded.tenant.status !== "active" || (loaded.row.office && !loaded.row.office.active)) return null;
   return {
     userId: session.uid,
     tenantId: session.tid,
     membershipId: session.mid,
+    officeId: loaded.row.office?.id ?? null,
+    office: loaded.row.office ? { id: loaded.row.office.id, name: loaded.row.office.name, kind: loaded.row.office.kind, markupBp: loaded.row.office.markupBp } : null,
     name: loaded.row.name,
     email: loaded.row.email,
     roleName: loaded.row.roleName,

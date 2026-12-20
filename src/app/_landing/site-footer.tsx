@@ -17,7 +17,7 @@ export function SiteFooter() {
             {contact}<ArrowUpRight className="size-3.5" aria-hidden />
           </a>
         </div>
-        <FooterCol title="Product" links={[["Home", "/"], ["Solutions", "/solutions"], ["How it works", "/how-it-works"], ["Pricing", "/pricing"], ["FAQ", "/pricing#faq"]]} />
+        <FooterCol title="Product" links={[["Home", "/"], ["Solutions", "/solutions"], ["How it works", "/how-it-works"], ["Pricing", "/pricing"], ["Freight calculator", "/tools/freight-calculator"], ["FAQ", "/pricing#faq"]]} />
         <FooterCol title="Get started" links={[["Start free trial", "/signup"], ["Sign in", "/login"], ["Founding offer", "/pricing#plans"]]} />
         <FooterCol title="Legal" links={[["Terms", "/terms"], ["Privacy", "/privacy"]]} />
       </div>

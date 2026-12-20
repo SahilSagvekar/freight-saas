@@ -22,7 +22,7 @@ export default async function WarehousePage({ searchParams }: { searchParams: Pr
   // On hand is what people look at most, so it's the default; "all" shows everything.
   const tab: ReceiptStatus | "all" = status === "all" ? "all" : (RECEIPT_STATUSES as readonly string[]).includes(status ?? "") ? (status as ReceiptStatus) : "ON_HAND";
   const search = q?.trim().slice(0, 80) || undefined;
-  const { rows, counts } = await withTenant(auth.tenantId, async (tx) => ({ rows: await listReceipts(tx, { status: tab === "all" ? undefined : tab, q: search }), counts: await receiptCounts(tx) }));
+  const { rows, counts } = await withTenant(auth, async (tx) => ({ rows: await listReceipts(tx, { status: tab === "all" ? undefined : tab, q: search }), counts: await receiptCounts(tx) }));
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const pill = "rounded-full px-3 py-1.5 text-sm font-medium transition-colors";
   const canWrite = auth.permissions.has("booking.create");

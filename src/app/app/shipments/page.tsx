@@ -27,7 +27,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const auth = await requirePermission("booking.view");
   const tab = TABS.find((t) => t.key === status)?.key;
   const search = q?.trim().slice(0, 80) || undefined;
-  const { rows, counts } = await withTenant(auth.tenantId, async (tx) => ({ rows: await listShipments(tx, { status: tab, q: search }), counts: await shipmentCounts(tx) }));
+  const { rows, counts } = await withTenant(auth, async (tx) => ({ rows: await listShipments(tx, { status: tab, q: search }), counts: await shipmentCounts(tx) }));
   const countFor = (k: string) => (k === "active" ? counts.active : counts.by[k] ?? 0);
   const pill = "rounded-full px-3 py-1.5 text-sm font-medium transition-colors";
   const canCreate = auth.permissions.has("booking.create");

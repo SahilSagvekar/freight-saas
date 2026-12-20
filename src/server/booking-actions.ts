@@ -27,7 +27,7 @@ export async function createBookingAction(raw: unknown): Promise<ActionResult<{ 
   const parsed = createBookingSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   const result = await run(() =>
-    withTenant(auth.tenantId, (tx) => createBooking(tx, { tenantId: auth.tenantId, actorId: auth.userId, source: "ONLINE" }, parsed.data)),
+    withTenant(auth, (tx) => createBooking(tx, { tenantId: auth.tenantId, actorId: auth.userId, source: "ONLINE" }, parsed.data)),
   );
   if (!result.ok) return result;
   revalidatePath("/app", "layout");
@@ -45,7 +45,7 @@ export async function cancelBookingAction(bookingId: string, refundMethod?: stri
     if (!PAYMENT_METHODS.includes(refundMethod as PaymentMethod)) return { ok: false, error: "Choose how the refund is paid." };
     refund = { method: refundMethod as PaymentMethod };
   }
-  const result = await run(() => withTenant(auth.tenantId, (tx) => cancelBooking(tx, ctx, bookingId, { refund })));
+  const result = await run(() => withTenant(auth, (tx) => cancelBooking(tx, ctx, bookingId, { refund })));
   revalidatePath("/app", "layout");
   return result;
 }
@@ -56,7 +56,7 @@ export async function refundAction(input: { invoiceId: string; currency: string;
   if (minor === null || minor <= 0) return { ok: false, error: "Enter a valid amount, for example 25.00" };
   if (!PAYMENT_METHODS.includes(input.method as PaymentMethod)) return { ok: false, error: "Choose how the refund is paid" };
   const result = await run(() =>
-    withTenant(auth.tenantId, (tx) => refundPayment(tx, { tenantId: auth.tenantId, actorId: auth.userId }, input.invoiceId, { method: input.method as PaymentMethod, amount: minor, reason: input.reason })),
+    withTenant(auth, (tx) => refundPayment(tx, { tenantId: auth.tenantId, actorId: auth.userId }, input.invoiceId, { method: input.method as PaymentMethod, amount: minor, reason: input.reason })),
   );
   revalidatePath("/app", "layout");
   return result;
@@ -66,7 +66,7 @@ export async function reviewBookingAction(bookingId: string, decision: "approve"
   const auth = await requireWrite("booking.review");
   const ctx = { tenantId: auth.tenantId, actorId: auth.userId };
   const result = await run(() =>
-    withTenant(auth.tenantId, async (tx) => {
+    withTenant(auth, async (tx) => {
       if (decision === "approve") await approveBooking(tx, ctx, bookingId);
       else await rejectBooking(tx, ctx, bookingId, note);
     }),
@@ -81,7 +81,7 @@ export async function recordPaymentAction(input: { invoiceId: string; currency: 
   if (minor === null || minor <= 0) return { ok: false, error: "Enter a valid amount, for example 25.00" };
   if (!PAYMENT_METHODS.includes(input.method as PaymentMethod)) return { ok: false, error: "Choose a payment method" };
   const result = await run(() =>
-    withTenant(auth.tenantId, (tx) =>
+    withTenant(auth, (tx) =>
       recordPayment(tx, { tenantId: auth.tenantId, actorId: auth.userId }, input.invoiceId, {
         method: input.method as PaymentMethod,
         amount: minor,
@@ -95,7 +95,7 @@ export async function recordPaymentAction(input: { invoiceId: string; currency: 
 
 export async function manifestAction(entryId: string, status: ManifestStatus, receivedBy?: string): Promise<ActionResult> {
   const auth = await requireWrite("manifest.update");
-  const result = await run(() => withTenant(auth.tenantId, (tx) => setManifestStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, entryId, status, { receivedBy })));
+  const result = await run(() => withTenant(auth, (tx) => setManifestStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, entryId, status, { receivedBy })));
   revalidatePath("/app", "layout");
   return result;
 }
@@ -119,7 +119,7 @@ export async function lookupTicketAction(code: string): Promise<ActionResult<Che
   const auth = await requirePermission("manifest.update");
   const bookingId = readTicketCode(code);
   if (!bookingId) return { ok: false, error: "That isn't a valid ticket code." };
-  const found = await withTenant(auth.tenantId, async (tx) => {
+  const found = await withTenant(auth, async (tx) => {
     const booking = await tx.booking.findUnique({ where: { id: bookingId }, include: { voyage: { include: { origin: { select: { name: true } }, destination: { select: { name: true } } } }, invoice: { select: { status: true } }, lines: { include: { manifestEntry: true } } } });
     if (!booking) return null;
     const config = await getTenantConfig(tx);
@@ -144,7 +144,7 @@ export async function boardBookingAction(bookingId: string): Promise<ActionResul
   const auth = await requireWrite("manifest.update");
   const ctx = { tenantId: auth.tenantId, actorId: auth.userId };
   const result = await run(() =>
-    withTenant(auth.tenantId, async (tx) => {
+    withTenant(auth, async (tx) => {
       const booking = await tx.booking.findUnique({ where: { id: bookingId }, include: { voyage: { select: { status: true } }, lines: { include: { manifestEntry: true } } } });
       if (!booking) throw new BookingError("NOT_FOUND", "Booking not found");
       if (booking.status !== "CONFIRMED") throw new BookingError("BAD_STATE", "This booking isn't confirmed, so it can't board.");

@@ -29,7 +29,7 @@ export async function saveShipmentAction(id: string | null, raw: unknown): Promi
   if (id !== null && !z.string().uuid().safeParse(id).success) return { ok: false, error: "That shipment no longer exists." };
   const ctx = { tenantId: auth.tenantId, actorId: auth.userId };
   try {
-    const row = await withTenant(auth.tenantId, (tx) => (id ? updateShipment(tx, ctx, id, parsed.data) : createShipment(tx, ctx, parsed.data)));
+    const row = await withTenant(auth, (tx) => (id ? updateShipment(tx, ctx, id, parsed.data) : createShipment(tx, ctx, parsed.data)));
     if (!row) return { ok: false, error: "That shipment no longer exists." };
     revalidatePath("/app/shipments", "layout");
     return { ok: true, data: { id: row.id }, message: id ? "Shipment saved" : "Shipment created" };
@@ -46,7 +46,7 @@ export async function setShipmentStatusAction(f: FormData): Promise<ActionResult
   const p = statusSchema.safeParse({ id: String(f.get("id") ?? ""), status: String(f.get("status") ?? ""), note: String(f.get("note") ?? ""), location: String(f.get("location") ?? "") });
   if (!p.success) return { ok: false, error: "Choose a status." };
   const wantsEmail = f.get("notify") === "on";
-  const res = await withTenant(auth.tenantId, async (tx) => {
+  const res = await withTenant(auth, async (tx) => {
     const r = await setShipmentStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, p.data.id, p.data.status, p.data);
     if (!r.ok || !wantsEmail) return { r, to: [] as string[], route: "" };
     const s = await tx.shipment.findUnique({ where: { id: p.data.id }, select: { shipper: true, consignee: true, notifyParty: true, origin: true, destination: true } });
@@ -76,7 +76,7 @@ export async function convertInquiryAction(f: FormData): Promise<void> {
   const id = String(f.get("id") ?? "");
   if (!z.string().uuid().safeParse(id).success) redirect("/app/inquiries");
   const picked = String(f.get("mode") ?? "");
-  const made = await withTenant(auth.tenantId, (tx) => createShipmentFromInquiry(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id, auth.tenant.baseCurrency, isShipmentMode(picked) ? picked : undefined));
+  const made = await withTenant(auth, (tx) => createShipmentFromInquiry(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id, auth.tenant.baseCurrency, isShipmentMode(picked) ? picked : undefined));
   if (!made) redirect("/app/inquiries");
   if ("needsMode" in made) redirect(`/app/inquiries/${id}?mode=needed`);
   revalidatePath("/app/inquiries", "layout");
@@ -97,7 +97,7 @@ export async function importShipmentsAction(f: FormData): Promise<ImportActionRe
   if (errors.length) return { ok: false, errors: errors.slice(0, 25).concat(errors.length > 25 ? [`…and ${errors.length - 25} more.`] : []) };
   const ctx = { tenantId: auth.tenantId, actorId: auth.userId };
   try {
-    await withTenant(auth.tenantId, async (tx) => {
+    await withTenant(auth, async (tx) => {
       for (const s of shipments) await createShipment(tx, ctx, s);
     });
   } catch (e) {

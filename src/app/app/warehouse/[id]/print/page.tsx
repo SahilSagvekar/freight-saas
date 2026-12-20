@@ -16,7 +16,7 @@ export default async function ReceiptPrintPage({ params }: PageProps<"/app/wareh
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const data = await withTenant(auth.tenantId, async (tx) => {
+  const data = await withTenant(auth, async (tx) => {
     const r = await tx.warehouseReceipt.findUnique({ where: { id } });
     return r ? { r, config: await getTenantConfig(tx) } : null;
   });
