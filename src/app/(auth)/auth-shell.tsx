@@ -12,7 +12,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           {APP_NAME}
         </div>
         <div className="max-w-md">
-          {/* <h2 className="text-3xl font-semibold leading-tight tracking-tight">Type the job once. Every document follows.</h2> */}
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight">Type the job once. Every document follows.</h2>
           <p className="mt-4 text-brand-200">Inquiries, quotes, shipments, Bills of Lading, labels, tracking and invoices, all from one record.</p>
         </div>
         <p className="text-sm text-brand-300/70">Built for freight forwarders.</p>
