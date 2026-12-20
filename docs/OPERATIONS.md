@@ -12,7 +12,7 @@
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | no | Turns on email (invites, password reset) over SMTP. `SMTP_HOST` and `MAIL_FROM` are the minimum; port defaults to 587. Without them, links are shown on screen. |
 | `BILLING_PROVIDER`, `DODO_*`, `STRIPE_*`, `FOUNDING_CAP` | no | Turns on subscription billing. See "Billing" below. |
 | `PLATFORM_ADMIN_EMAILS` | no | Comma-separated emails allowed into `/admin`. |
-| `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` (+ `AI_PROVIDER`, `AI_MODEL`) | no | Turns on AI reading of rate sheets in any layout, PDFs and photos. Without it, sheets in the template layout still import. |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` (+ `AI_PROVIDER`, `AI_MODEL`) | no | Turns on AI reading of rate sheets in any layout, PDFs and photos. Without it, sheets in the template layout still import. |
 | `TERMINAL49_API_KEY`, `TERMINAL49_WEBHOOK_SECRET` | no | Turns on live ocean tracking. Point a Terminal49 webhook at `/api/tracking/terminal49`. Each workspace has a monthly limit (Settings → Live tracking). |
 | `LIVE_RATES_URL`, `LIVE_RATES_TOKEN`, `LIVE_RATES_NAME` | no | Turns on live spot rates in Instant quote, from any provider behind one JSON contract (see `src/server/live-rates.ts`). |
 

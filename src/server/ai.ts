@@ -1,8 +1,8 @@
 /**
- * One small door to an AI model, used to read carrier rate sheets. Either Anthropic (Claude) or Google (Gemini),
+ * One small door to an AI model, used to read carrier rate sheets. Anthropic (Claude), OpenAI or Google (Gemini),
  * chosen by AI_PROVIDER or by whichever key is set. Plain fetch, no SDK. Nothing here runs unless a key is set.
  */
-export type AiProvider = "anthropic" | "gemini";
+export type AiProvider = "anthropic" | "openai" | "gemini";
 export type AiFile = { mimeType: string; base64: string };
 
 export class AiError extends Error {}
@@ -10,8 +10,10 @@ export class AiError extends Error {}
 export function aiProvider(): AiProvider | null {
   const forced = process.env.AI_PROVIDER?.toLowerCase();
   if (forced === "anthropic" && process.env.ANTHROPIC_API_KEY) return "anthropic";
+  if (forced === "openai" && process.env.OPENAI_API_KEY) return "openai";
   if (forced === "gemini" && process.env.GEMINI_API_KEY) return "gemini";
   if (process.env.ANTHROPIC_API_KEY) return "anthropic";
+  if (process.env.OPENAI_API_KEY) return "openai";
   if (process.env.GEMINI_API_KEY) return "gemini";
   return null;
 }
@@ -47,7 +49,7 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
  */
 export async function extractJson(opts: { instructions: string; text?: string; file?: AiFile; schema: object }): Promise<unknown> {
   const provider = aiProvider();
-  if (!provider) throw new AiError("AI reading isn't set up on this server. Ask your provider to add ANTHROPIC_API_KEY or GEMINI_API_KEY, or use the CSV template.");
+  if (!provider) throw new AiError("AI reading isn't set up on this server. Ask your provider to add ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY, or use the CSV template.");
 
   if (provider === "anthropic") {
     const content: unknown[] = [];
@@ -68,6 +70,35 @@ export async function extractJson(opts: { instructions: string; text?: string; f
     const call = json.content?.find((c) => c.type === "tool_use");
     if (!call?.input) throw new AiError(json.stop_reason === "max_tokens" ? "The sheet is too big to read in one go. Split it into smaller files." : "The AI didn't return any rates.");
     return call.input;
+  }
+
+  if (provider === "openai") {
+    const content: unknown[] = [];
+    if (opts.file) {
+      const url = `data:${opts.file.mimeType};base64,${opts.file.base64}`;
+      content.push(opts.file.mimeType === "application/pdf" ? { type: "file", file: { filename: "sheet.pdf", file_data: url } } : { type: "image_url", image_url: { url } });
+    }
+    content.push({ type: "text", text: `${opts.text ? `Sheet contents:\n\n${opts.text}\n\n` : ""}Answer with JSON matching this schema:\n${JSON.stringify(opts.schema)}` });
+    const json = (await post(
+      "https://api.openai.com/v1/chat/completions",
+      { authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+      {
+        model: process.env.AI_MODEL || "gpt-4.1",
+        temperature: 0,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: `${opts.instructions}\n\nReply with a single JSON object.` },
+          { role: "user", content },
+        ],
+      },
+    )) as { choices?: { message?: { content?: string }; finish_reason?: string }[] };
+    const out = json.choices?.[0]?.message?.content ?? "";
+    if (!out) throw new AiError(json.choices?.[0]?.finish_reason === "length" ? "The sheet is too big to read in one go. Split it into smaller files." : "The AI didn't return any rates.");
+    try {
+      return JSON.parse(out);
+    } catch {
+      throw new AiError("The AI's answer wasn't valid JSON. Try again, or use the CSV template.");
+    }
   }
 
   const parts: unknown[] = [];
