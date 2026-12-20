@@ -58,6 +58,8 @@ async function seedFreightDemo(slugs: string[]) {
 }
 
 async function main() {
+  // Same database as the app: read .env like Next.js does (a variable already set in the shell still wins).
+  if ((await import("node:fs")).existsSync(".env")) process.loadEnvFile(".env");
   const slugs = (await adminDb().tenant.findMany({ select: { slug: true } })).map((t: { slug: string }) => t.slug);
   const blocked = demoSeedBlockedReason({
     adminUrl: process.env.ADMIN_DATABASE_URL ?? LOCAL_ADMIN_URL,
