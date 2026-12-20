@@ -12,6 +12,12 @@ export const metadata: Metadata = {
 };
 
 const INCLUDED = [
+  "Rate management and instant quotes",
+  "AI rate-sheet import and rate requests to carriers",
+  "Margins and minimum-margin checks",
+  "Customer portal and website price calculator",
+  "Offices and partner agents",
+  "Analytics: win rate, lanes, customers",
   "Website inquiry form and inbox",
   "Quotes, shipments and invoices",
   "Bill of Lading, HAWB and road notes",

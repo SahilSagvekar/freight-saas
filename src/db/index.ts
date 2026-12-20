@@ -79,10 +79,19 @@ const TX_OPTIONS = { maxWait: 10_000, timeout: 60_000 };
  * The tenant is set with set_config(..., true), so it lasts for this transaction only and can never
  * leak onto another request that reuses the pooled connection.
  */
-export async function withTenant<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export type TenantScope = string | { tenantId: string; officeId?: string | null };
+
+/**
+ * A scope can also carry an office: then a second, restrictive row-level policy hides other offices' quotes, shipments,
+ * invoices and rate requests, and new rows default to that office. People without an office see the whole workspace.
+ */
+export async function withTenant<T>(scope: TenantScope, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const tenantId = typeof scope === "string" ? scope : scope.tenantId;
+  const officeId = typeof scope === "string" ? null : (scope.officeId ?? null);
   if (!UUID.test(tenantId)) throw new Error("withTenant: invalid tenant id");
+  if (officeId !== null && !UUID.test(officeId)) throw new Error("withTenant: invalid office id");
   return appDb().$transaction(async (tx) => {
-    await tx.$executeRaw`select set_config('app.tenant_id', ${tenantId}, true)`;
+    await tx.$executeRaw`select set_config('app.tenant_id', ${tenantId}, true), set_config('app.office_id', ${officeId ?? ""}, true)`;
     return fn(tx);
   }, TX_OPTIONS);
 }

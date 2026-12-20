@@ -12,6 +12,9 @@
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | no | Turns on email (invites, password reset) over SMTP. `SMTP_HOST` and `MAIL_FROM` are the minimum; port defaults to 587. Without them, links are shown on screen. |
 | `BILLING_PROVIDER`, `DODO_*`, `STRIPE_*`, `FOUNDING_CAP` | no | Turns on subscription billing. See "Billing" below. |
 | `PLATFORM_ADMIN_EMAILS` | no | Comma-separated emails allowed into `/admin`. |
+| `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` (+ `AI_PROVIDER`, `AI_MODEL`) | no | Turns on AI reading of rate sheets in any layout, PDFs and photos. Without it, sheets in the template layout still import. |
+| `TERMINAL49_API_KEY`, `TERMINAL49_WEBHOOK_SECRET` | no | Turns on live ocean tracking. Point a Terminal49 webhook at `/api/tracking/terminal49`. Each workspace has a monthly limit (Settings → Live tracking). |
+| `LIVE_RATES_URL`, `LIVE_RATES_TOKEN`, `LIVE_RATES_NAME` | no | Turns on live spot rates in Instant quote, from any provider behind one JSON contract (see `src/server/live-rates.ts`). |
 
 In production the server **refuses to start** if a required value is missing or unsafe.
 
@@ -180,3 +183,20 @@ to approve each deploy), then add these **environment secrets**:
 
 Deploy by hand with `bash scripts/deploy.sh` (add `FORCE=1` to redeploy the same commit). The log is `~/deploy.log`.
 To stop automatic deploys, delete the `deploy` job or disable the workflow in the Actions tab.
+
+## Forwarder upgrades
+
+Migration 11 adds rates, carriers, rate sheets, rate requests, offices, customer portal logins, API keys and tracking
+subscriptions. It only adds tables and columns with defaults, and gives the new `rates.manage` permission to every role
+that already has `settings.manage` (and to the system Manager role).
+
+- **Offices.** People put in an office see only that office's quotes, shipments, invoices and rate requests. This is
+  enforced by a second, *restrictive* row-level policy on those tables that reads `app.office_id`, set by `withTenant`
+  next to `app.tenant_id`. New rows default to the signed-in person's office.
+- **Customer portal** (`/portal/<slug>`) has its own table, cookie (`hl_portal`, path `/portal`) and sign-in. The app role
+  cannot read `portal_users.password_hash`; passwords go through the admin connection, like staff passwords.
+- **Public pages:** `/rfq/<signed code>` (carriers answer rate requests), `/calculate/<slug>` (embeddable price calculator,
+  may be framed like `/inquire`), `/tools/freight-calculator` (free CBM / chargeable weight tool for search traffic).
+- **REST API** at `/api/v1/*` with workspace API keys (Settings → API keys). Only a SHA-256 of each key is stored.
+  600 requests a minute per key. Costs and margins are never returned except by `GET /api/v1/rates`, which is your own
+  buy rates: keep keys private.

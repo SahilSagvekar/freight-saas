@@ -1,4 +1,4 @@
-import { FileText, Plus } from "lucide-react";
+import { FileText, Plus, Zap } from "lucide-react";
 import Link from "next/link";
 import { QuoteStatusBadge } from "@/components/app/bill-status";
 import { ButtonLink } from "@/components/ui/button";
@@ -21,12 +21,12 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const { status } = await searchParams;
   const auth = await requirePermission("booking.create");
   const active = QUOTE_STATUSES.find((s) => s === status);
-  const { rows, counts } = await withTenant(auth.tenantId, async (tx) => ({ rows: await listQuotes(tx, { status: active }), counts: await quoteCounts(tx) }));
+  const { rows, counts } = await withTenant(auth, async (tx) => ({ rows: await listQuotes(tx, { status: active }), counts: await quoteCounts(tx) }));
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const pill = "rounded-full px-3 py-1.5 text-sm font-medium transition-colors";
   return (
     <>
-      <PageHeader title="Quotes" description="Prices you have offered customers." actions={<ButtonLink href="/app/quotes/new"><Plus className="size-4" aria-hidden />New quote</ButtonLink>} />
+      <PageHeader title="Quotes" description="Prices you have offered customers." actions={<><ButtonLink href="/app/quotes/instant" variant="secondary"><Zap className="size-4" aria-hidden />Instant quote</ButtonLink><ButtonLink href="/app/quotes/new"><Plus className="size-4" aria-hidden />New quote</ButtonLink></>} />
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Filter by status">
         <Link href="/app/quotes" aria-current={!active ? "page" : undefined} className={cn(pill, !active ? "bg-brand-600 text-white" : "bg-line/70 text-muted hover:text-ink")}>All ({total})</Link>
         {QUOTE_STATUSES.map((s) => (

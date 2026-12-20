@@ -59,7 +59,7 @@ export async function setInquiryStatusAction(f: FormData): Promise<ActionResult>
   const auth = await requireWrite("booking.create");
   const p = statusSchema.safeParse({ id: String(f.get("id") ?? ""), status: String(f.get("status") ?? "") });
   if (!p.success) return { ok: false, error: "Choose a status." };
-  const ok = await withTenant(auth.tenantId, (tx) => setInquiryStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, p.data.id, p.data.status as InquiryStatus));
+  const ok = await withTenant(auth, (tx) => setInquiryStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, p.data.id, p.data.status as InquiryStatus));
   if (!ok) return { ok: false, error: "That inquiry no longer exists." };
   revalidatePath("/app/inquiries", "layout");
   return { ok: true, message: "Status updated" };
@@ -69,7 +69,7 @@ export async function saveInquiryNotesAction(f: FormData): Promise<ActionResult>
   const auth = await requireWrite("booking.create");
   const p = z.object({ id: z.string().uuid(), notes: z.string().max(4000) }).safeParse({ id: String(f.get("id") ?? ""), notes: String(f.get("notes") ?? "") });
   if (!p.success) return { ok: false, error: "Notes are too long (4000 characters at most)." };
-  const ok = await withTenant(auth.tenantId, (tx) => setInquiryNotes(tx, { tenantId: auth.tenantId, actorId: auth.userId }, p.data.id, p.data.notes));
+  const ok = await withTenant(auth, (tx) => setInquiryNotes(tx, { tenantId: auth.tenantId, actorId: auth.userId }, p.data.id, p.data.notes));
   if (!ok) return { ok: false, error: "That inquiry no longer exists." };
   revalidatePath("/app/inquiries", "layout");
   return { ok: true, message: "Notes saved" };
@@ -82,7 +82,7 @@ export async function saveInquirySettingsAction(f: FormData): Promise<ActionResu
   const notify = parseEmails(notifyRaw);
   if (notifyRaw.trim() && notify.length === 0) return { ok: false, error: "Enter at least one valid email address, separated by commas." };
   const thanks = String(f.get("thanks") ?? "").trim().slice(0, 500);
-  await withTenant(auth.tenantId, async (tx) => {
+  await withTenant(auth, async (tx) => {
     await setTenantSetting(tx, auth.tenantId, "inquiryEnabled", on);
     await setTenantSetting(tx, auth.tenantId, "inquiryNotify", notify.join(", "));
     if (thanks) await setTenantSetting(tx, auth.tenantId, "inquiryThanks", thanks);

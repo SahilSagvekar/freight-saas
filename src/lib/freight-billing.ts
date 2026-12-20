@@ -1,8 +1,10 @@
 /** Line items, totals and statuses for freight quotes and invoices. Money is whole minor units; tax is in basis points (1200 = 12%). */
 
-export type BillLine = { description: string; quantity: number; unitPrice: number };
-export type PricedLine = BillLine & { amount: number };
-export type Totals = { lines: PricedLine[]; subtotal: number; tax: number; total: number };
+/** unitCost is what the line costs you (the buy rate). It is staff-only: never printed, never shown to customers. */
+export type BillLine = { description: string; quantity: number; unitPrice: number; unitCost?: number | null };
+export type PricedLine = BillLine & { amount: number; costAmount: number | null };
+/** cost and margin count only lines that carry a cost; `costed` says how many did. */
+export type Totals = { lines: PricedLine[]; subtotal: number; tax: number; total: number; cost: number; margin: number; costed: number };
 
 /** Postgres INTEGER holds just over 2.1 billion; stay clear of it. */
 export const MAX_MINOR = 2_000_000_000;
@@ -14,13 +16,29 @@ export function computeTotals(lines: readonly BillLine[], taxBp: number): Totals
   const priced = lines.map((l) => {
     const amount = Math.round(l.quantity * l.unitPrice);
     if (!Number.isFinite(amount) || amount < 0 || amount > MAX_MINOR) throw new BillingMathError(`"${l.description}" comes to too large an amount.`);
-    return { ...l, amount };
+    const hasCost = typeof l.unitCost === "number" && Number.isFinite(l.unitCost);
+    const costAmount = hasCost ? Math.round(l.quantity * (l.unitCost as number)) : null;
+    if (costAmount !== null && (costAmount < 0 || costAmount > MAX_MINOR)) throw new BillingMathError(`The cost of "${l.description}" is too large.`);
+    return { ...l, amount, costAmount };
   });
   const subtotal = priced.reduce((n, l) => n + l.amount, 0);
   const tax = Math.round((subtotal * taxBp) / 10_000);
   const total = subtotal + tax;
   if (total > MAX_MINOR) throw new BillingMathError("The total is too large.");
-  return { lines: priced, subtotal, tax, total };
+  const costedLines = priced.filter((l) => l.costAmount !== null);
+  const cost = costedLines.reduce((n, l) => n + (l.costAmount ?? 0), 0);
+  const costedSell = costedLines.reduce((n, l) => n + l.amount, 0);
+  return { lines: priced, subtotal, tax, total, cost, margin: costedSell - cost, costed: costedLines.length };
+}
+
+/** Margin as basis points of the sell price (gross margin). 0 when nothing is sold. */
+export const marginBp = (sell: number, cost: number) => (sell > 0 ? Math.round(((sell - cost) * 10_000) / sell) : 0);
+
+/** Below the workspace minimum? Only judged when at least one line carries a cost and a minimum is set. */
+export function belowMinimumMargin(t: Pick<Totals, "lines" | "costed" | "cost">, minBp: number): boolean {
+  if (minBp <= 0 || t.costed === 0) return false;
+  const sell = t.lines.filter((l) => l.costAmount !== null).reduce((n, l) => n + l.amount, 0);
+  return marginBp(sell, t.cost) < minBp;
 }
 
 /** "12" or "12.5" percent → basis points, or null when it isn't a sensible percentage. */
@@ -59,11 +77,18 @@ export const canMoveInvoice = (from: string, to: string) => nextInvoiceStatuses(
 /** An unpaid invoice is overdue once its due day has passed (the due day itself is still fine). */
 export const isOverdue = (status: string, dueOn: string, today: string) => status === "UNPAID" && dueOn < today;
 
+/** What is saved in a document's `lines` column. The cost is kept only on lines that have one. */
+export const storedLines = (t: Totals) =>
+  t.lines.map((l) => (l.costAmount !== null ? { description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, unitCost: l.unitCost as number } : { description: l.description, quantity: l.quantity, unitPrice: l.unitPrice }));
+
 /** Reads the JSON stored on a document back into lines, ignoring anything malformed. */
 export function linesOf(json: unknown): BillLine[] {
   if (!Array.isArray(json)) return [];
   return json.flatMap((x) => {
     const o = x as Partial<BillLine> | null;
-    return o && typeof o.description === "string" && typeof o.quantity === "number" && typeof o.unitPrice === "number" ? [{ description: o.description, quantity: o.quantity, unitPrice: o.unitPrice }] : [];
+    if (!(o && typeof o.description === "string" && typeof o.quantity === "number" && typeof o.unitPrice === "number")) return [];
+    const line: BillLine = { description: o.description, quantity: o.quantity, unitPrice: o.unitPrice };
+    if (typeof o.unitCost === "number" && Number.isFinite(o.unitCost)) line.unitCost = o.unitCost;
+    return [line];
   });
 }

@@ -14,7 +14,7 @@ export const metadata = { title: "Review queue" };
 
 export default async function ReviewPage() {
   const auth = await requirePermission("booking.review");
-  const { rows, config } = await withTenant(auth.tenantId, async (tx) => ({ rows: await listBookings(tx, { status: "NEEDS_REVIEW" }), config: await getTenantConfig(tx) }));
+  const { rows, config } = await withTenant(auth, async (tx) => ({ rows: await listBookings(tx, { status: "NEEDS_REVIEW" }), config: await getTenantConfig(tx) }));
   return (
     <>
       <PageHeader title="Review queue" description="Sales made offline that need a decision, for example when a sailing filled up or a price changed." />

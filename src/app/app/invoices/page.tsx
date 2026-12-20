@@ -23,7 +23,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const auth = await requirePermission("invoice.view");
   const active = INVOICE_STATUSES.find((s) => s === status);
   const today = localDateString(new Date(), auth.tenant.timeZone);
-  const { rows, counts } = await withTenant(auth.tenantId, async (tx) => ({ rows: await listFreightInvoices(tx, { status: active }), counts: await freightInvoiceCounts(tx) }));
+  const { rows, counts } = await withTenant(auth, async (tx) => ({ rows: await listFreightInvoices(tx, { status: active }), counts: await freightInvoiceCounts(tx) }));
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const pill = "rounded-full px-3 py-1.5 text-sm font-medium transition-colors";
   return (

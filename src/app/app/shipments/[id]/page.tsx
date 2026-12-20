@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/app/action-form";
 import { ShipmentStatusBadge } from "@/components/app/shipment-status";
 import { ButtonLink } from "@/components/ui/button";
+import { LiveTrackingCard } from "@/components/app/live-tracking-card";
+import { OfficePicker } from "@/components/app/office-picker";
+import { trackingConfigured, trackingUsage } from "@/server/tracking";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page";
@@ -45,16 +48,19 @@ export default async function ShipmentPage({ params }: PageProps<"/app/shipments
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const data = await withTenant(auth.tenantId, async (tx) => {
+  const data = await withTenant(auth, async (tx) => {
     const s = await getShipment(tx, id);
     if (!s) return null;
     const inquiry = s.inquiryId ? await tx.inquiry.findUnique({ where: { id: s.inquiryId }, select: { id: true, inquiryNo: true } }) : null;
     const receipts = await tx.warehouseReceipt.findMany({ where: { shipmentId: id }, orderBy: { receiptNo: "asc" }, select: { id: true, receiptNo: true, shipper: true, packages: true } });
     const onHand = await tx.warehouseReceipt.findMany({ where: { status: "ON_HAND" }, orderBy: { receivedAt: "desc" }, take: 50, select: { id: true, receiptNo: true, shipper: true, destination: true, packages: true } });
-    return { s, inquiry, receipts, onHand };
+    const tracking = await tx.trackingSubscription.findMany({ where: { shipmentId: id }, orderBy: { createdAt: "desc" } });
+    const usage = trackingConfigured() && s.mode === "OCEAN" ? await trackingUsage(tx) : { used: 0, limit: 0 };
+    const offices = auth.officeId ? [] : await tx.office.findMany({ select: { id: true, name: true, active: true }, orderBy: { name: "asc" } });
+    return { s, inquiry, receipts, onHand, tracking, usage, offices };
   });
   if (!data) notFound();
-  const { s, inquiry, receipts, onHand } = data;
+  const { s, inquiry, receipts, onHand, tracking, usage, offices } = data;
   const open = (ACTIVE_SHIPMENT_STATUSES as readonly string[]).includes(s.status);
   const lines = packageLinesOf(s.packages);
   const totals = packageTotals(lines);
@@ -84,7 +90,7 @@ export default async function ShipmentPage({ params }: PageProps<"/app/shipments
         back={<Link href="/app/shipments" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft className="size-4" aria-hidden />All shipments</Link>}
         title={`${formatShipmentNo(s.shipmentNo)} · ${s.goods.slice(0, 60)}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><ShipmentStatusBadge status={s.status} />Created {formatDateTime(s.createdAt)}{inquiry && <>· from <Link className="text-brand-700 hover:underline" href={`/app/inquiries/${inquiry.id}`}>{formatInquiryNo(inquiry.inquiryNo)}</Link></>}</span>}
-        actions={canEdit ? <ButtonLink href={`/app/shipments/${s.id}/edit`} variant="secondary"><Pencil className="size-4" aria-hidden />Edit</ButtonLink> : undefined}
+        actions={canEdit ? <>{!auth.officeId && <OfficePicker offices={offices} kind="shipment" id={s.id} officeId={s.officeId} />}<ButtonLink href={`/app/shipments/${s.id}/edit`} variant="secondary"><Pencil className="size-4" aria-hidden />Edit</ButtonLink></> : undefined}
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
@@ -115,6 +121,7 @@ export default async function ShipmentPage({ params }: PageProps<"/app/shipments
             </ul>
             {totals.linesWithoutWeight > 0 && <CardBody className="border-t border-line text-xs text-muted">{totals.linesWithoutWeight} line(s) have no weight yet, so the totals are low.</CardBody>}
           </Card>
+          {s.mode === "OCEAN" && <LiveTrackingCard shipmentId={s.id} subs={tracking} configured={trackingConfigured()} canEdit={canEdit} usage={usage} defaults={{ containerNo: s.containerNo, masterNo: s.masterNo }} />}
           {s.notes && (
             <Card><CardHeader title="Internal notes" /><CardBody className="whitespace-pre-wrap text-sm">{s.notes}</CardBody></Card>
           )}

@@ -16,7 +16,7 @@ npm run dev           # http://localhost:3000
 ## Checks
 
 ```bash
-npm test              # 49 tests against a throwaway Postgres (isolation, bookings, sync, auth)
+npm test              # tests against a throwaway Postgres (isolation, bookings, sync, auth, pricing, portal, API)
 npm run typecheck && npm run lint && npm run build
 ```
 
@@ -66,6 +66,22 @@ every one has row-level security like the rest.
 The demo (`npm run seed`) refuses to run on any database that holds a real operator, and on a non-local database
 unless `ALLOW_DEMO_SEED=this-is-the-demo-database` is set. Tests refuse to connect to anything except the local
 `freight_test` database.
+
+**Pricing (freight).** Rates are your carriers' buy prices by lane, equipment and basis (per container, CBM, kg, ...),
+with surcharges, minimums and validity. **Instant quote** prices every matching rate for a cargo at your markup and starts
+the quote with cost and sell on each line. Quote lines carry an optional, staff-only unit cost: margins show on the quote,
+and a workspace minimum margin blocks sending a quote below it. **Rate sheets** (CSV, Excel, PDF, photo) are read into
+rows to check before import: exactly from the template layout, or by AI (Anthropic or Gemini) for any other layout.
+**Rate requests** email several carriers a private link to send their price; answers are compared side by side and
+saved as rates in one click. Optional **live rates** plug any provider in through one JSON contract.
+
+**Customers.** A **customer portal** (`/portal/<slug>`) shows each customer their quotes (accept or decline), shipments
+(with tracking) and invoices, and lets them ask for prices, with optional instant estimates from your rates. A
+**price calculator** (`/calculate/<slug>`) embeds on your website and turns estimates into inquiries.
+
+**Running the business.** **Analytics**: win rate, won value and margin, lanes, customers, people and offices, per
+currency. **Offices and agents**: people in an office see only its records (row-level security). **Live tracking**
+(Terminal49) adds container events to shipment history. **REST API** with workspace keys.
 
 Not built yet: online payments, a customer-facing booking page, email/SMS (until then, links are handed over by
 you or the owner), refunds, and a custom role editor.

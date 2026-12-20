@@ -11,7 +11,7 @@ export const metadata = { title: "Voyages" };
 
 export default async function VoyagesPage() {
   const auth = await requirePermission("booking.view");
-  const voyages = await withTenant(auth.tenantId, (tx) => listUpcomingVoyages(tx, { limit: 60 }));
+  const voyages = await withTenant(auth, (tx) => listUpcomingVoyages(tx, { limit: 60 }));
   return (
     <>
       <PageHeader

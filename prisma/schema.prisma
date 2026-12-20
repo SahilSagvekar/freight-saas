@@ -69,6 +69,15 @@ model Tenant {
   quotes          Quote[]
   freightInvoices FreightInvoice[]
   warehouseReceipts WarehouseReceipt[]
+  carriers        Carrier[]
+  rates           Rate[]
+  rateSheets      RateSheet[]
+  rateRequests    RateRequest[]
+  rateRequestRecipients RateRequestRecipient[]
+  offices         Office[]
+  portalUsers     PortalUser[]
+  apiKeys         ApiKey[]
+  trackingSubscriptions TrackingSubscription[]
 
   @@map("tenants")
 }
@@ -114,11 +123,14 @@ model Membership {
   userId    String   @map("user_id") @db.Uuid
   roleId    String   @map("role_id") @db.Uuid
   status    String   @default("active")
+  /// Null: sees the whole workspace. Set: sees only that office's (or agent's) quotes, shipments, invoices and rate requests.
+  officeId  String?  @map("office_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role   Role   @relation(fields: [roleId], references: [id])
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role    @relation(fields: [roleId], references: [id])
+  office Office? @relation(fields: [officeId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, userId], map: "memberships_tenant_user_idx")
   @@map("memberships")
@@ -466,7 +478,7 @@ model Inquiry {
   status      String    @default("NEW")
   /// Private to staff; never shown to the visitor.
   notes       String?
-  /// FORM | STAFF
+  /// FORM | STAFF | PORTAL | CALCULATOR | API
   source      String    @default("FORM")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -513,10 +525,13 @@ model Shipment {
   marks       String?
   currency    String
   notes       String?
+  /// Set from the signed-in person's office (see withTenant); null for head-office records visible to everyone.
+  officeId    String?   @default(dbgenerated("(NULLIF(current_setting('app.office_id'::text, true), ''::text))::uuid")) @map("office_id") @db.Uuid
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  trackingSubscriptions TrackingSubscription[]
   packages ShipmentPackage[]
   events   ShipmentEvent[]
   warehouseReceipts WarehouseReceipt[]
@@ -596,7 +611,13 @@ model Quote {
   subtotal        Int
   taxTotal        Int       @map("tax_total")
   total           Int
+  /// What the costed lines cost you (sum of quantity × unitCost). Staff-only.
+  costTotal       Int       @default(0) @map("cost_total")
   notes           String?
+  /// Who created it, for per-person win rates.
+  createdBy       String?   @map("created_by") @db.Uuid
+  /// Set from the signed-in person's office (see withTenant); null for head-office records visible to everyone.
+  officeId        String?   @default(dbgenerated("(NULLIF(current_setting('app.office_id'::text, true), ''::text))::uuid")) @map("office_id") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -630,7 +651,10 @@ model FreightInvoice {
   subtotal        Int
   taxTotal        Int       @map("tax_total")
   total           Int
+  costTotal       Int       @default(0) @map("cost_total")
   notes           String?
+  /// Set from the signed-in person's office (see withTenant); null for head-office records visible to everyone.
+  officeId        String?   @default(dbgenerated("(NULLIF(current_setting('app.office_id'::text, true), ''::text))::uuid")) @map("office_id") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -673,4 +697,244 @@ model WarehouseReceipt {
   @@index([tenantId, status, receivedAt], map: "warehouse_receipts_tenant_status_idx")
   @@index([shipmentId], map: "warehouse_receipts_shipment_idx")
   @@map("warehouse_receipts")
+}
+
+/// A shipping line, airline, trucker or partner agent you buy from.
+model Carrier {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  /// CARRIER | AGENT | TRUCKER
+  kind        String   @default("CARRIER")
+  /// OCEAN | AIR | GROUND, or null for any.
+  mode        String?
+  /// SCAC, IATA or your own short code.
+  code        String?
+  email       String?
+  contactName String?  @map("contact_name")
+  phone       String?
+  notes       String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rates      Rate[]
+  sheets     RateSheet[]
+  recipients RateRequestRecipient[]
+
+  @@unique([tenantId, name], map: "carriers_tenant_name_idx")
+  @@map("carriers")
+}
+
+/// One buy rate: what a carrier charges for a lane and equipment. Money in minor units of `currency`.
+model Rate {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  carrierId   String?   @map("carrier_id") @db.Uuid
+  mode        String
+  origin      String
+  destination String
+  /// 20GP, 40HC, LCL, General cargo, FTL ...
+  equipment   String
+  /// PER_CONTAINER | PER_CBM | PER_KG | PER_SHIPMENT | PER_TRUCK | PER_PALLET
+  basis       String
+  currency    String
+  buyAmount   Int       @map("buy_amount")
+  minAmount   Int       @default(0) @map("min_amount")
+  /// [{ name, amount, per: "UNIT" | "SHIPMENT" }]
+  charges     Json      @default("[]")
+  transitDays Int?      @map("transit_days")
+  validFrom   DateTime? @map("valid_from") @db.Date
+  validTo     DateTime? @map("valid_to") @db.Date
+  /// MANUAL | SHEET | REQUEST | LIVE
+  source      String    @default("MANUAL")
+  sheetId     String?   @map("sheet_id") @db.Uuid
+  notes       String?
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  carrier Carrier?   @relation(fields: [carrierId], references: [id], onDelete: SetNull)
+  sheet   RateSheet? @relation(fields: [sheetId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, mode, active], map: "rates_tenant_mode_idx")
+  @@map("rates")
+}
+
+/// An uploaded carrier price sheet, read into rows for staff to check before they become rates.
+model RateSheet {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  carrierId     String?  @map("carrier_id") @db.Uuid
+  filename      String
+  /// PARSED | IMPORTED | FAILED | DISCARDED
+  status        String   @default("PARSED")
+  /// TEMPLATE | AI
+  method        String
+  rows          Json     @default("[]")
+  warnings      Json     @default("[]")
+  error         String?
+  importedCount Int      @default(0) @map("imported_count")
+  createdBy     String?  @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  carrier Carrier? @relation(fields: [carrierId], references: [id], onDelete: SetNull)
+  rates   Rate[]
+
+  @@index([tenantId, createdAt], map: "rate_sheets_tenant_idx")
+  @@map("rate_sheets")
+}
+
+/// "Price for this job?" sent to several carriers or agents; each answers on a private link.
+model RateRequest {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  requestNo   Int       @map("request_no")
+  /// OPEN | CLOSED
+  status      String    @default("OPEN")
+  mode        String
+  origin      String
+  destination String
+  cargo       String
+  equipment   String?
+  quantity    Float?
+  weightKg    Float?    @map("weight_kg")
+  volumeCbm   Float?    @map("volume_cbm")
+  readyOn     DateTime? @map("ready_on") @db.Date
+  replyBy     DateTime? @map("reply_by") @db.Date
+  notes       String?
+  inquiryId   String?   @map("inquiry_id") @db.Uuid
+  createdBy   String?   @map("created_by") @db.Uuid
+  /// Set from the signed-in person's office (see withTenant); null for head-office records visible to everyone.
+  officeId    String?   @default(dbgenerated("(NULLIF(current_setting('app.office_id'::text, true), ''::text))::uuid")) @map("office_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  recipients RateRequestRecipient[]
+
+  @@unique([tenantId, requestNo], map: "rate_requests_tenant_no_idx")
+  @@map("rate_requests")
+}
+
+model RateRequestRecipient {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  requestId        String    @map("request_id") @db.Uuid
+  carrierId        String?   @map("carrier_id") @db.Uuid
+  name             String
+  email            String
+  /// PENDING | REPLIED | DECLINED
+  status           String    @default("PENDING")
+  emailedAt        DateTime? @map("emailed_at") @db.Timestamptz(6)
+  replyCurrency    String?   @map("reply_currency")
+  replyBasis       String?   @map("reply_basis")
+  replyAmount      Int?      @map("reply_amount")
+  replyCharges     Json?     @map("reply_charges")
+  replyTransitDays Int?      @map("reply_transit_days")
+  replyValidTo     DateTime? @map("reply_valid_to") @db.Date
+  replyNotes       String?   @map("reply_notes")
+  repliedAt        DateTime? @map("replied_at") @db.Timestamptz(6)
+  /// The rate saved from this reply, if staff saved it.
+  rateId           String?   @map("rate_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  request RateRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  carrier Carrier?    @relation(fields: [carrierId], references: [id], onDelete: SetNull)
+
+  @@index([requestId], map: "rate_request_recipients_request_idx")
+  @@map("rate_request_recipients")
+}
+
+/// A branch of the business or an overseas partner agent.
+model Office {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  code      String?
+  /// OFFICE | AGENT
+  kind      String   @default("OFFICE")
+  country   String?
+  email     String?
+  /// Overrides the workspace markup in this office's instant quotes. Null: use the workspace default.
+  markupBp  Int?     @map("markup_bp")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@unique([tenantId, name], map: "offices_tenant_name_idx")
+  @@map("offices")
+}
+
+/// A customer's login to the operator's portal at /portal/<slug>. Separate from staff users on purpose.
+model PortalUser {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  /// Stored lowercased. Quotes, shipments and invoices with this email are theirs.
+  email             String
+  name              String
+  company           String?
+  passwordHash      String?   @map("password_hash")
+  /// invited | active | disabled
+  status            String    @default("invited")
+  sessionsValidFrom DateTime  @default(now()) @map("sessions_valid_from") @db.Timestamptz(6)
+  lastLoginAt       DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, email], map: "portal_users_tenant_email_idx")
+  @@map("portal_users")
+}
+
+/// A secret for the public REST API. Only a SHA-256 of the key is stored.
+model ApiKey {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  name       String
+  /// The first characters of the key, shown so people can tell keys apart.
+  prefix     String
+  keyHash    String    @unique @map("key_hash")
+  createdBy  String?   @map("created_by") @db.Uuid
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId], map: "api_keys_tenant_idx")
+  @@map("api_keys")
+}
+
+/// Live container / bill of lading tracking through a provider (Terminal49).
+model TrackingSubscription {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  shipmentId  String    @map("shipment_id") @db.Uuid
+  provider    String
+  /// CONTAINER | BOL | BOOKING
+  numberType  String    @map("number_type")
+  number      String
+  scac        String?
+  externalId  String?   @unique @map("external_id")
+  /// PENDING | ACTIVE | FAILED | STOPPED
+  status      String    @default("PENDING")
+  lastStatus  String?   @map("last_status")
+  lastEventAt DateTime? @map("last_event_at") @db.Timestamptz(6)
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt], map: "tracking_subscriptions_tenant_idx")
+  @@index([shipmentId], map: "tracking_subscriptions_shipment_idx")
+  @@map("tracking_subscriptions")
 }

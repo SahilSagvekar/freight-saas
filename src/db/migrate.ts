@@ -32,6 +32,13 @@ export async function runMigrations(adminUrl: string, appRole = "freight_app") {
     await client.query(`revoke all on table tenants from ${role}`);
     await client.query(`grant select on table tenants to ${role}`);
     await client.query(`grant update (name, locale, time_zone) on table tenants to ${role}`);
+
+    // Portal customers' passwords are set and checked through the admin connection only, like staff passwords.
+    await client.query(`revoke all on table portal_users from ${role}`);
+    await client.query(`grant select (id, tenant_id, email, name, company, status, sessions_valid_from, last_login_at, created_at) on table portal_users to ${role}`);
+    await client.query(`grant insert (id, tenant_id, email, name, company, status, sessions_valid_from, last_login_at, created_at) on table portal_users to ${role}`);
+    await client.query(`grant update (name, company, status, sessions_valid_from) on table portal_users to ${role}`);
+    await client.query(`grant delete on table portal_users to ${role}`);
   } finally {
     await client.end();
   }

@@ -13,7 +13,7 @@ export async function voyageStatusAction(voyageId: string, to: string): Promise<
   const auth = await requireWrite("voyage.manage");
   if (!(VOYAGE_STATUSES as readonly string[]).includes(to)) return { ok: false, error: "Unknown status." };
   try {
-    await withTenant(auth.tenantId, async (tx) => {
+    await withTenant(auth, async (tx) => {
       const voyage = await tx.voyage.findUnique({ where: { id: voyageId }, select: { status: true } });
       if (!voyage) throw new BookingError("NOT_FOUND", "Voyage not found");
       if (!canMoveVoyage(voyage.status as VoyageStatus, to as VoyageStatus)) {

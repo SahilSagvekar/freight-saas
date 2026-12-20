@@ -1,6 +1,6 @@
 import type { Tx } from "@/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { canMoveInvoice, computeTotals, INVOICE_STATUS_LABELS, INVOICE_STATUSES, type InvoiceStatus } from "@/lib/freight-billing";
+import { canMoveInvoice, computeTotals, storedLines, INVOICE_STATUS_LABELS, INVOICE_STATUSES, type InvoiceStatus } from "@/lib/freight-billing";
 import type { FreightInvoiceInput } from "@/lib/schemas";
 import { parseDay } from "@/lib/shipment";
 import { audit, nextNumber } from "./shared";
@@ -20,7 +20,8 @@ function invoiceData(input: FreightInvoiceInput) {
     dueOn: parseDay(input.dueOn)!,
     currency: input.currency,
     taxBp: input.taxBp,
-    lines: t.lines.map((l) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice })) satisfies Prisma.InputJsonValue,
+    lines: storedLines(t) satisfies Prisma.InputJsonValue,
+    costTotal: t.cost,
     subtotal: t.subtotal,
     taxTotal: t.tax,
     total: t.total,

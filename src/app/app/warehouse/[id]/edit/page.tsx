@@ -13,7 +13,7 @@ export default async function EditReceiptPage({ params }: PageProps<"/app/wareho
   const auth = await requirePermission("booking.create");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const r = await withTenant(auth.tenantId, (tx) => tx.warehouseReceipt.findUnique({ where: { id } }));
+  const r = await withTenant(auth, (tx) => tx.warehouseReceipt.findUnique({ where: { id } }));
   if (!r) notFound();
   if (r.status !== "ON_HAND") redirect(`/app/warehouse/${r.id}`);
   const no = formatReceiptNo(r.receiptNo);

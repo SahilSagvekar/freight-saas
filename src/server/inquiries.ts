@@ -19,7 +19,7 @@ export async function loadInquiryOperator(slug: string): Promise<PublicInquiryOp
   return { id: t.id, name: t.name, slug: t.slug, thanks: config.inquiryThanks };
 }
 
-export async function createInquiry(tx: Tx, ctx: { tenantId: string; actorId: string | null; source: "FORM" | "STAFF" }, input: InquiryInput) {
+export async function createInquiry(tx: Tx, ctx: { tenantId: string; actorId: string | null; source: "FORM" | "STAFF" | "PORTAL" | "CALCULATOR" | "API" }, input: InquiryInput) {
   const inquiryNo = await nextNumber(tx, ctx.tenantId, "inquiry");
   const row = await tx.inquiry.create({
     data: {

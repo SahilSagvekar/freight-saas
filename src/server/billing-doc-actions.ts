@@ -22,7 +22,7 @@ export async function saveQuoteAction(id: string | null, raw: unknown): Promise<
   if (id !== null && !uuid.safeParse(id).success) return { ok: false, error: "That quote no longer exists." };
   const ctx = { tenantId: auth.tenantId, actorId: auth.userId };
   try {
-    const res = await withTenant(auth.tenantId, async (tx) => {
+    const res = await withTenant(auth, async (tx) => {
       if (id) return updateQuote(tx, ctx, id, parsed.data);
       const row = await createQuote(tx, ctx, parsed.data);
       return { ok: true as const, id: row.id };
@@ -42,7 +42,7 @@ export async function setQuoteStatusAction(f: FormData): Promise<ActionResult> {
   const auth = await requireWrite("booking.create");
   const id = String(f.get("id") ?? "");
   if (!uuid.safeParse(id).success) return { ok: false, error: "That quote no longer exists." };
-  const res = await withTenant(auth.tenantId, (tx) => setQuoteStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id, String(f.get("status") ?? "")));
+  const res = await withTenant(auth, (tx) => setQuoteStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id, String(f.get("status") ?? "")));
   if (!res.ok) return { ok: false, error: res.error };
   revalidatePath("/app/quotes", "layout");
   return { ok: true, message: "Quote updated" };
@@ -53,7 +53,7 @@ export async function quoteToShipmentAction(f: FormData): Promise<void> {
   const auth = await requireWrite("booking.create");
   const id = String(f.get("id") ?? "");
   if (!uuid.safeParse(id).success) redirect("/app/quotes");
-  const made = await withTenant(auth.tenantId, (tx) => createShipmentFromQuote(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id));
+  const made = await withTenant(auth, (tx) => createShipmentFromQuote(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id));
   if (!made) redirect("/app/quotes");
   revalidatePath("/app/quotes", "layout");
   revalidatePath("/app/shipments", "layout");
@@ -67,7 +67,7 @@ export async function saveInvoiceAction(id: string | null, raw: unknown): Promis
   if (id !== null && !uuid.safeParse(id).success) return { ok: false, error: "That invoice no longer exists." };
   const ctx = { tenantId: auth.tenantId, actorId: auth.userId };
   try {
-    const res = await withTenant(auth.tenantId, async (tx) => {
+    const res = await withTenant(auth, async (tx) => {
       if (id) return updateFreightInvoice(tx, ctx, id, parsed.data);
       const row = await createFreightInvoice(tx, ctx, parsed.data);
       return { ok: true as const, id: row.id };
@@ -87,7 +87,7 @@ export async function setInvoiceStatusAction(f: FormData): Promise<ActionResult>
   const id = String(f.get("id") ?? "");
   if (!uuid.safeParse(id).success) return { ok: false, error: "That invoice no longer exists." };
   const today = localDateString(new Date(), auth.tenant.timeZone);
-  const res = await withTenant(auth.tenantId, (tx) => setFreightInvoiceStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id, String(f.get("status") ?? ""), today));
+  const res = await withTenant(auth, (tx) => setFreightInvoiceStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id, String(f.get("status") ?? ""), today));
   if (!res.ok) return { ok: false, error: res.error };
   revalidatePath("/app/invoices", "layout");
   return { ok: true, message: "Invoice updated" };

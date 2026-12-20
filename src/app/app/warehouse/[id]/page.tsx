@@ -25,7 +25,7 @@ export default async function ReceiptPage({ params }: PageProps<"/app/warehouse/
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const r = await withTenant(auth.tenantId, (tx) => tx.warehouseReceipt.findUnique({ where: { id }, include: { shipment: { select: { id: true, shipmentNo: true, status: true } } } }));
+  const r = await withTenant(auth, (tx) => tx.warehouseReceipt.findUnique({ where: { id }, include: { shipment: { select: { id: true, shipmentNo: true, status: true } } } }));
   if (!r) notFound();
   const no = formatReceiptNo(r.receiptNo);
   const lines = receiptPackagesOf(r.packages);

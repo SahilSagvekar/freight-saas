@@ -16,7 +16,7 @@ export default async function PrintManifestPage({ params }: PageProps<"/app/voya
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const loaded = await withTenant(auth.tenantId, async (tx) => ({ v: await getVoyage(tx, id), rows: await voyageManifest(tx, id), config: await getTenantConfig(tx), types: await tx.itemType.findMany() }));
+  const loaded = await withTenant(auth, async (tx) => ({ v: await getVoyage(tx, id), rows: await voyageManifest(tx, id), config: await getTenantConfig(tx), types: await tx.itemType.findMany() }));
   if (!loaded.v) notFound();
   const { v, rows, config } = loaded;
   const schema = new Map(loaded.types.map((t) => [t.id, t.fieldSchema as FieldDef[]]));

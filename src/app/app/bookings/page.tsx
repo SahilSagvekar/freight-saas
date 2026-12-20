@@ -16,7 +16,7 @@ export const metadata = { title: "Bookings" };
 
 export default async function BookingsPage() {
   const auth = await requirePermission("booking.view");
-  const { rows, config } = await withTenant(auth.tenantId, async (tx) => ({ rows: await listBookings(tx), config: await getTenantConfig(tx) }));
+  const { rows, config } = await withTenant(auth, async (tx) => ({ rows: await listBookings(tx), config: await getTenantConfig(tx) }));
   return (
     <>
       <PageHeader

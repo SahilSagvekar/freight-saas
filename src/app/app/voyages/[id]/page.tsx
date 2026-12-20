@@ -21,7 +21,7 @@ export default async function VoyagePage({ params }: PageProps<"/app/voyages/[id
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const loaded = await withTenant(auth.tenantId, async (tx) => ({ v: await getVoyage(tx, id), manifest: await voyageManifest(tx, id), config: await getTenantConfig(tx), types: await tx.itemType.findMany() }));
+  const loaded = await withTenant(auth, async (tx) => ({ v: await getVoyage(tx, id), manifest: await voyageManifest(tx, id), config: await getTenantConfig(tx), types: await tx.itemType.findMany() }));
   if (!loaded.v) notFound();
   const { v, manifest, config } = loaded;
   const schemaById = new Map(loaded.types.map((t) => [t.id, t.fieldSchema as FieldDef[]]));

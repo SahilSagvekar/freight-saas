@@ -18,7 +18,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const auth = await requirePermission("payment.record");
   const today = localDateString(new Date(), auth.tenant.timeZone);
-  const { config, quote, shipment } = await withTenant(auth.tenantId, async (tx) => ({
+  const { config, quote, shipment } = await withTenant(auth, async (tx) => ({
     config: await getTenantConfig(tx),
     quote: sp.quote && UUID.test(sp.quote) ? await tx.quote.findUnique({ where: { id: sp.quote } }) : null,
     shipment: sp.shipment && UUID.test(sp.shipment) ? await tx.shipment.findUnique({ where: { id: sp.shipment }, select: { id: true, shipmentNo: true, shipper: true, customerRef: true } }) : null,

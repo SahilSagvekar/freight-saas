@@ -13,7 +13,7 @@ export default async function BillOfLadingPage({ params }: PageProps<"/app/shipm
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const d = await withTenant(auth.tenantId, (tx) => loadShipmentDoc(tx, auth.tenant.name, id));
+  const d = await withTenant(auth, (tx) => loadShipmentDoc(tx, auth.tenant.name, id));
   if (!d) notFound();
   const { s, lines, totals } = d;
   const mode = isShipmentMode(s.mode) ? s.mode : "OCEAN";

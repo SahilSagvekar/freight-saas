@@ -24,7 +24,7 @@ export async function saveReceiptAction(id: string | null, raw: unknown): Promis
   if (id !== null && !uuid.safeParse(id).success) return { ok: false, error: "That receipt no longer exists." };
   const ctx = { tenantId: auth.tenantId, actorId: auth.userId };
   try {
-    const res = await withTenant(auth.tenantId, async (tx) => {
+    const res = await withTenant(auth, async (tx) => {
       if (id) {
         const r = await updateReceipt(tx, ctx, id, parsed.data);
         return r.ok ? { ok: true as const, id } : r;
@@ -45,7 +45,7 @@ export async function setReceiptStatusAction(f: FormData): Promise<ActionResult>
   const auth = await requireWrite("booking.create");
   const id = String(f.get("id") ?? "");
   if (!uuid.safeParse(id).success) return { ok: false, error: "That receipt no longer exists." };
-  const res = await withTenant(auth.tenantId, (tx) => setReceiptStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id, String(f.get("status") ?? "")));
+  const res = await withTenant(auth, (tx) => setReceiptStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id, String(f.get("status") ?? "")));
   if (!res.ok) return res;
   refresh();
   return { ok: true, message: "Receipt updated" };
@@ -57,7 +57,7 @@ export async function assignReceiptsAction(f: FormData): Promise<ActionResult> {
   const shipmentId = String(f.get("shipmentId") ?? "");
   const ids = f.getAll("receiptId").map(String).filter((v) => uuid.safeParse(v).success);
   if (!uuid.safeParse(shipmentId).success) return { ok: false, error: "That shipment no longer exists." };
-  const res = await withTenant(auth.tenantId, (tx) => assignReceipts(tx, { tenantId: auth.tenantId, actorId: auth.userId }, shipmentId, ids));
+  const res = await withTenant(auth, (tx) => assignReceipts(tx, { tenantId: auth.tenantId, actorId: auth.userId }, shipmentId, ids));
   if (!res.ok) return res;
   refresh();
   return { ok: true, message: `${res.added} receipt${res.added === 1 ? "" : "s"} added. Their packages are now on the shipment and its documents.` };
@@ -67,7 +67,7 @@ export async function unassignReceiptAction(f: FormData): Promise<ActionResult> 
   const auth = await requireWrite("booking.create");
   const id = String(f.get("id") ?? "");
   if (!uuid.safeParse(id).success) return { ok: false, error: "That receipt no longer exists." };
-  const res = await withTenant(auth.tenantId, (tx) => unassignReceipt(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id));
+  const res = await withTenant(auth, (tx) => unassignReceipt(tx, { tenantId: auth.tenantId, actorId: auth.userId }, id));
   if (!res.ok) return res;
   refresh();
   return { ok: true, message: "Taken off the shipment. The cargo is back on hand." };
@@ -79,7 +79,7 @@ export type ConsolidateState = { error?: string };
 export async function consolidateAction(_prev: ConsolidateState, f: FormData): Promise<ConsolidateState> {
   const auth = await requireWrite("booking.create");
   const ids = f.getAll("receiptId").map(String).filter((v) => uuid.safeParse(v).success);
-  const res = await withTenant(auth.tenantId, (tx) => shipmentFromReceipts(tx, { tenantId: auth.tenantId, actorId: auth.userId }, ids, String(f.get("mode") ?? ""), auth.tenant.baseCurrency));
+  const res = await withTenant(auth, (tx) => shipmentFromReceipts(tx, { tenantId: auth.tenantId, actorId: auth.userId }, ids, String(f.get("mode") ?? ""), auth.tenant.baseCurrency));
   if (!res.ok) return { error: res.error };
   refresh();
   redirect(`/app/shipments/${res.id}/edit`);

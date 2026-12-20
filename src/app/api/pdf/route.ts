@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   // Rendering is heavy; keep one workspace from tying the server up.
   if (!(await throttle(`pdf:${auth.tenantId}`, 60, 10 * 60_000)).allowed) return new NextResponse("Too many PDF downloads. Try again in a few minutes.", { status: 429 });
 
-  const number = await withTenant(auth.tenantId, async (tx) => {
+  const number = await withTenant(auth, async (tx) => {
     if (spec.kind === "quote") return (await tx.quote.findUnique({ where: { id }, select: { quoteNo: true } }).then((r) => r && formatQuoteNo(r.quoteNo))) ?? null;
     if (spec.kind === "invoice") return (await tx.freightInvoice.findUnique({ where: { id }, select: { invoiceNo: true } }).then((r) => r && formatFreightInvoiceNo(r.invoiceNo))) ?? null;
     if (spec.kind === "receipt") return (await tx.warehouseReceipt.findUnique({ where: { id }, select: { receiptNo: true } }).then((r) => r && `WR-${String(r.receiptNo).padStart(5, "0")}`)) ?? null;

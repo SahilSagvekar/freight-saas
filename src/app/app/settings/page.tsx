@@ -20,19 +20,24 @@ import { addItemTypeAction, addLocationAction, addTaxAction, addVesselAction, sa
 import { saveInquirySettingsAction } from "@/server/inquiry-actions";
 import { mailConfigured } from "@/server/mail";
 import { getTenantConfig } from "@/server/shared";
+import { UpgradeSettings } from "@/components/app/upgrade-settings";
+import { aiConfigured } from "@/server/ai";
+import { liveRatesConfigured, liveRatesName } from "@/server/live-rates";
+import { trackingConfigured } from "@/server/tracking";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ connect?: string }> }) {
   const sp = await searchParams;
   const auth = await requirePermission("settings.manage");
-  const data = await withTenant(auth.tenantId, async (tx) => ({
+  const data = await withTenant(auth, async (tx) => ({
     ports: await tx.location.findMany({ orderBy: { name: "asc" } }),
     boats: await tx.vessel.findMany({ orderBy: { name: "asc" } }),
     items: await tx.itemType.findMany({ where: { active: true }, orderBy: [{ kind: "asc" }, { name: "asc" }] }),
     prices: await tx.priceRule.findMany({ where: { active: true } }),
     taxes: await tx.taxRule.findMany({ orderBy: { name: "asc" } }),
     config: await getTenantConfig(tx),
+    keys: auth.tenant.workspaceKind === "freight" && !auth.officeId ? await tx.apiKey.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, prefix: true, lastUsedAt: true, revokedAt: true, createdAt: true } }) : [],
   }));
   const cur = auth.tenant.baseCurrency;
   const slug = (await adminDb().tenant.findUniqueOrThrow({ where: { id: auth.tenantId }, select: { slug: true } })).slug;
@@ -240,6 +245,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </CardBody>
           </Card>
         )}
+        {freight && <UpgradeSettings config={data.config} base={base} slug={slug} keys={data.keys} integrations={{ ai: aiConfigured(), tracking: trackingConfigured(), liveRates: liveRatesConfigured() ? liveRatesName() : null, mail: mailConfigured() }} />}
       </div>
     </>
   );

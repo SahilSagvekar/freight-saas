@@ -8,6 +8,6 @@ export async function GET() {
   const auth = await getAuth();
   if (!auth) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   if (!can(auth, "booking.create")) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
-  const data = await withTenant(auth.tenantId, bookingFormData);
+  const data = await withTenant(auth, bookingFormData);
   return NextResponse.json({ data, currency: auth.tenant.baseCurrency, locale: auth.tenant.locale, tenantId: auth.tenantId, fetchedAt: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
 }

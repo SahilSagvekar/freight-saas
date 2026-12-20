@@ -16,7 +16,7 @@ import { createVoyage } from "./voyages";
 async function guarded(permission: "settings.manage" | "voyage.manage", fn: (ctx: { tenantId: string; actorId: string; currency: string }, tx: Parameters<Parameters<typeof withTenant>[1]>[0]) => Promise<void>, message: string): Promise<ActionResult> {
   const auth = await requireWrite(permission);
   try {
-    await withTenant(auth.tenantId, (tx) => fn({ tenantId: auth.tenantId, actorId: auth.userId, currency: auth.tenant.baseCurrency }, tx));
+    await withTenant(auth, (tx) => fn({ tenantId: auth.tenantId, actorId: auth.userId, currency: auth.tenant.baseCurrency }, tx));
     revalidatePath("/app", "layout");
     return { ok: true, message };
   } catch (e) {

@@ -42,10 +42,10 @@ describe("portals", () => {
 
   it("gives freight workspaces freight links and homes, and no ferry pages", () => {
     const hrefs = (p: Permission[]) => navFor(p, "freight").map((i) => i.href);
-    expect(hrefs(ALL_PERMISSIONS)).toEqual(["/app", "/app/inquiries", "/app/quotes", "/app/shipments", "/app/warehouse", "/app/invoices", "/app/data", "/app/team", "/app/settings", "/app/billing"]);
-    expect(hrefs(role("Booking agent"))).toEqual(["/app/inquiries", "/app/quotes", "/app/shipments", "/app/warehouse"]);
+    expect(hrefs(ALL_PERMISSIONS)).toEqual(["/app", "/app/inquiries", "/app/quotes", "/app/rates", "/app/shipments", "/app/warehouse", "/app/invoices", "/app/customers", "/app/analytics", "/app/data", "/app/team", "/app/offices", "/app/settings", "/app/billing"]);
+    expect(hrefs(role("Booking agent"))).toEqual(["/app/inquiries", "/app/quotes", "/app/rates", "/app/shipments", "/app/warehouse", "/app/customers"]);
     expect(hrefs(role("Dock crew"))).toEqual(["/app/shipments", "/app/warehouse"]);
-    expect(hrefs(role("Cashier"))).toEqual(["/app/shipments", "/app/warehouse", "/app/invoices"]);
+    expect(hrefs(role("Cashier"))).toEqual(["/app/shipments", "/app/warehouse", "/app/invoices", "/app/analytics"]);
     expect(homeFor(role("Booking agent"), "freight")).toBe("/app/shipments");
     expect(homeFor(role("Dock crew"), "freight")).toBe("/app/shipments");
     expect(homeFor(role("Cashier"), "freight")).toBe("/app/invoices");

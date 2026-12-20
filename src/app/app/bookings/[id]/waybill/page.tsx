@@ -16,7 +16,7 @@ export default async function WaybillPage({ params }: PageProps<"/app/bookings/[
   const auth = await requirePermission("booking.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const t = await withTenant(auth.tenantId, (tx) => loadTicket(tx, auth.tenantId, id));
+  const t = await withTenant(auth, (tx) => loadTicket(tx, auth.tenantId, id));
   const cargo = t?.lines.filter((l) => l.kind === "CARGO") ?? [];
   if (!t || cargo.length === 0) notFound();
   const totalKg = cargo.reduce((a, l) => a + lineWeightKg(l.attributes, l.quantity), 0);

@@ -4,7 +4,8 @@ import { isShipmentMode } from "./shipment";
 import { parseNumber } from "./shipment-form";
 
 /** Quote and invoice forms share one shape. The fields a kind doesn't use are simply ignored. */
-export type BillLineForm = { key: number; description: string; quantity: string; unitPrice: string };
+/** unitCost is the buy price, staff-only. Blank means "no cost recorded". */
+export type BillLineForm = { key: number; description: string; quantity: string; unitPrice: string; unitCost?: string };
 export type BillForm = {
   customerName: string;
   customerCompany: string;
@@ -24,7 +25,7 @@ export type BillForm = {
   dueOn: string;
 };
 
-export const emptyBillLine = (key: number): BillLineForm => ({ key, description: "", quantity: "1", unitPrice: "" });
+export const emptyBillLine = (key: number): BillLineForm => ({ key, description: "", quantity: "1", unitPrice: "", unitCost: "" });
 
 export const emptyBillForm = (d: Partial<BillForm> = {}): BillForm => ({
   customerName: "", customerCompany: "", customerEmail: "", customerAddress: "", notes: "", taxPercent: "0",
@@ -45,7 +46,10 @@ function convertLines(form: BillForm, currency: string): Converted {
     const price = l.unitPrice.trim() === "" ? null : toMinor(l.unitPrice, currency);
     if (price === null) errors[`lines.${i}.unitPrice`] = "Enter a price like 120.50";
     if (quantity === null || Number.isNaN(quantity)) errors[`lines.${i}.quantity`] = "Enter a quantity";
-    return { description: l.description, quantity: quantity ?? Number.NaN, unitPrice: price ?? Number.NaN };
+    const costText = (l.unitCost ?? "").trim();
+    const cost = costText === "" ? null : toMinor(costText, currency);
+    if (costText !== "" && cost === null) errors[`lines.${i}.unitCost`] = "Enter a cost like 95.00, or leave it blank";
+    return { description: l.description, quantity: quantity ?? Number.NaN, unitPrice: price ?? Number.NaN, unitCost: cost };
   });
   return { lines, taxBp: taxBp ?? 0, errors };
 }
@@ -85,7 +89,7 @@ export function billFormFrom(row: Stored, extra: Partial<BillForm> = {}): BillFo
     customerAddress: row.customerAddress ?? "",
     notes: row.notes ?? "",
     taxPercent: bpToPercent(row.taxBp),
-    lines: lines.length ? lines.map((l, i) => ({ key: i + 1, description: l.description, quantity: String(l.quantity), unitPrice: fromMinor(l.unitPrice, row.currency) })) : [emptyBillLine(1)],
+    lines: lines.length ? lines.map((l, i) => ({ key: i + 1, description: l.description, quantity: String(l.quantity), unitPrice: fromMinor(l.unitPrice, row.currency), unitCost: typeof l.unitCost === "number" ? fromMinor(l.unitCost, row.currency) : "" })) : [emptyBillLine(1)],
     ...extra,
   });
 }

@@ -71,6 +71,7 @@ export const PERMISSIONS = {
   "payment.refund": "Refund payments",
   "settings.manage": "Manage settings",
   "team.manage": "Manage team and roles",
+  "rates.manage": "Manage rates, carriers and rate requests",
 } as const;
 export type Permission = keyof typeof PERMISSIONS;
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
@@ -89,6 +90,7 @@ export const DEFAULT_ROLES: { name: string; permissions: Permission[] }[] = [
       "invoice.view",
       "payment.record",
       "payment.refund",
+      "rates.manage",
     ],
   },
   { name: "Booking agent", permissions: ["booking.view", "booking.create"] },

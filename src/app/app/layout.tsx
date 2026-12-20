@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         items={items}
         tenantName={auth.tenant.name}
         userName={auth.name}
-        roleName={portal ? `${auth.roleName} · ${PORTAL_LABEL[portal]}` : auth.roleName}
+        roleName={[auth.roleName, auth.office?.name, portal ? PORTAL_LABEL[portal] : null].filter(Boolean).join(" · ")}
         logout={logoutAction}
       />
       <main className="min-w-0 flex-1">
