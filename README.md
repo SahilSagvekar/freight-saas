@@ -75,17 +75,30 @@ rows to check before import: exactly from the template layout, or by AI (Anthrop
 **Rate requests** email several carriers a private link to send their price; answers are compared side by side and
 saved as rates in one click. Optional **live rates** plug any provider in through one JSON contract.
 
+**Quote link.** *Send* on a quote emails the customer a private link (`/q/<signed code>`): they read, accept or decline
+with no login. Accepting creates the shipment and tells your team. Editing a sent quote takes it back to draft until it
+is sent again, and an answer to a version that has changed is refused.
+
+**Email to quote.** *Inquiries → Add from email* reads a pasted email into a form to check, then drafts a quote from your
+best matching rate. Customers' emails can also be forwarded to the workspace's own address (Settings → Email to quote).
+
+**Margin rules** (Rates → Margin rules) set the markup per customer, carrier or lane; the most specific rule wins, then the
+office markup, then the default.
+
+**Files** on shipments (8 MB each), shared with the customer or private; customers upload theirs in the portal.
+
+**Agents.** People in an *Agent* office see sell prices only. Buy rates, costs, margins, website inquiries, other customers
+and settings are hidden from them, whatever their role.
+
 **Customers.** A **customer portal** (`/portal/<slug>`) shows each customer their quotes (accept or decline), shipments
-(with tracking) and invoices, and lets them ask for prices, with optional instant estimates from your rates. A
+(with tracking, booking details and files) and invoices, and lets them ask for prices, with optional instant estimates from your rates. A
 **price calculator** (`/calculate/<slug>`) embeds on your website and turns estimates into inquiries.
 
 **Running the business.** **Analytics**: win rate, won value and margin, lanes, customers, people and offices, per
 currency. **Offices and agents**: people in an office see only its records (row-level security). **Live tracking**
 (Terminal49) adds container events to shipment history. **REST API** with workspace keys.
 
-Not built yet: online payments, a customer-facing booking page, email/SMS (until then, links are handed over by
-you or the owner), refunds, and a custom role editor.
-# freight-saas
+Not built yet: online payment of freight invoices, vendor bills and job costing, accounting sync, CargoWise sync.
 
 
 ## Operations

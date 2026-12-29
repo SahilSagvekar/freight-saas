@@ -14,7 +14,7 @@ import { appBaseUrl } from "./base-url";
 import { sendMail, mailConfigured } from "./mail";
 import { formatShipmentNo } from "./shared";
 import { partyOf } from "./shipments";
-import { requireWrite } from "./auth";
+import { requireInternalWrite, requireWrite } from "./auth";
 import type { ActionResult } from "./booking-actions";
 import { createShipment, createShipmentFromInquiry, setShipmentStatus, updateShipment } from "./shipments";
 
@@ -72,7 +72,7 @@ export async function setShipmentStatusAction(f: FormData): Promise<ActionResult
 
 /** "Convert to shipment" on an inquiry: makes (or finds) the shipment and opens it for editing. */
 export async function convertInquiryAction(f: FormData): Promise<void> {
-  const auth = await requireWrite("booking.create");
+  const auth = await requireInternalWrite("booking.create");
   const id = String(f.get("id") ?? "");
   if (!z.string().uuid().safeParse(id).success) redirect("/app/inquiries");
   const picked = String(f.get("mode") ?? "");

@@ -101,7 +101,7 @@ export function adminTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return adminDb().$transaction(fn, TX_OPTIONS);
 }
 
-const LOCKABLE = { voyages: "voyages", bookings: "bookings", invoices: "invoices", manifest_entries: "manifest_entries" } as const;
+const LOCKABLE = { voyages: "voyages", bookings: "bookings", invoices: "invoices", manifest_entries: "manifest_entries", quotes: "quotes" } as const;
 
 /** `select ... for update` on one row. Prisma has no row-lock API, so locking is a raw query; the caller then reads the row normally. */
 export async function lockRow(tx: Tx, table: keyof typeof LOCKABLE, id: string): Promise<void> {

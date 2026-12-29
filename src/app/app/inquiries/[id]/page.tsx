@@ -11,19 +11,21 @@ import { withTenant } from "@/db";
 import { INQUIRY_STATUS_LABELS, INQUIRY_STATUSES, MODE_LABELS, type TransportMode } from "@/lib/domain";
 import { formatDateTime } from "@/lib/format";
 import { isShipmentMode } from "@/lib/shipment";
-import { requirePermission } from "@/server/auth";
+import { requireInternal } from "@/server/auth";
 import { convertInquiryAction } from "@/server/shipment-actions";
 import { saveInquiryNotesAction, setInquiryStatusAction } from "@/server/inquiry-actions";
-import { formatInquiryNo } from "@/server/shared";
+import { QuoteStatusBadge } from "@/components/app/bill-status";
+import { formatMoney } from "@/lib/money";
+import { formatInquiryNo, formatQuoteNo } from "@/server/shared";
 
 export const metadata = { title: "Inquiry" };
 
 export default async function InquiryDetailPage({ params, searchParams }: PageProps<"/app/inquiries/[id]">) {
-  const auth = await requirePermission("booking.create");
+  const auth = await requireInternal("booking.create");
   const { id } = await params;
   const { mode: modeNote } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const r = await withTenant(auth, (tx) => tx.inquiry.findUnique({ where: { id } }));
+  const { r, quotes } = await withTenant(auth, async (tx) => ({ r: await tx.inquiry.findUnique({ where: { id } }), quotes: await tx.quote.findMany({ where: { inquiryId: id }, orderBy: { createdAt: "desc" }, select: { id: true, quoteNo: true, status: true, total: true, currency: true } }) }));
   if (!r) notFound();
   const no = formatInquiryNo(r.inquiryNo);
   const needsMode = !isShipmentMode(r.mode);
@@ -34,6 +36,9 @@ export default async function InquiryDetailPage({ params, searchParams }: PagePr
     ["To", r.destination],
     ["Cargo", r.cargo],
     ["Weight", r.weightKg != null ? `${r.weightKg} kg` : null],
+    ["Volume", r.volumeCbm != null ? `${r.volumeCbm} CBM` : null],
+    ["Equipment", [r.containers ? `${r.containers} ×` : "", r.equipment ?? (r.containers ? "container" : "")].filter(Boolean).join(" ") || null],
+    ["Pallets", r.pallets != null ? String(r.pallets) : null],
     ["Ready to ship", r.readyOn ? r.readyOn.toISOString().slice(0, 10) : null],
     ["Message", r.message],
   ];
@@ -58,6 +63,12 @@ export default async function InquiryDetailPage({ params, searchParams }: PagePr
             <p className="font-medium">{r.name}{r.company ? `, ${r.company}` : ""}</p>
             <p className="text-muted"><a className="hover:underline" href={`mailto:${r.email}`}>{r.email}</a>{r.phone ? ` · ${r.phone}` : ""}</p>
           </CardBody>
+          {r.sourceText && (
+            <details className="border-t border-line px-5 py-3 text-sm">
+              <summary className="cursor-pointer font-medium">Original email</summary>
+              <p className="mt-2 whitespace-pre-wrap break-words text-muted">{r.sourceText}</p>
+            </details>
+          )}
         </Card>
 
         <div className="space-y-6">
@@ -77,8 +88,13 @@ export default async function InquiryDetailPage({ params, searchParams }: PagePr
           </Card>
           <Card>
             <CardHeader title="Price it"  description="Starts a quote with the customer and route filled in." />
+            {quotes.length > 0 && (
+              <ul className="divide-y divide-line border-b border-line text-sm">
+                {quotes.map((q) => <li key={q.id} className="flex items-center justify-between gap-2 px-5 py-3"><Link className="font-medium text-brand-700 hover:underline" href={`/app/quotes/${q.id}`}>{formatQuoteNo(q.quoteNo)} · {formatMoney(q.total, q.currency)}</Link><QuoteStatusBadge status={q.status} /></li>)}
+              </ul>
+            )}
             <CardBody className="flex flex-wrap gap-2">
-              {r.mode !== "UNSURE" && <ButtonLink href={`/app/quotes/instant?${new URLSearchParams({ inquiry: r.id, mode: r.mode, from: r.origin, to: r.destination, ...(r.weightKg ? { kg: String(r.weightKg) } : {}) })}`}>Instant quote from rates</ButtonLink>}
+              {r.mode !== "UNSURE" && <ButtonLink href={`/app/quotes/instant?${new URLSearchParams({ inquiry: r.id, mode: r.mode, from: r.origin, to: r.destination, ...(r.weightKg ? { kg: String(r.weightKg) } : {}), ...(r.volumeCbm ? { cbm: String(r.volumeCbm) } : {}), ...(r.containers ? { containers: String(r.containers) } : {}), ...(r.pallets ? { pallets: String(r.pallets) } : {}), ...(r.equipment ? { equipment: r.equipment } : {}) })}`}>Instant quote from rates</ButtonLink>}
               <ButtonLink href={`/app/quotes/new?inquiry=${r.id}`} variant="secondary">Blank quote</ButtonLink>
               {r.mode !== "UNSURE" && <ButtonLink href={`/app/rates/requests/new?${new URLSearchParams({ inquiry: r.id })}`} variant="secondary">Ask carriers</ButtonLink>}
             </CardBody>

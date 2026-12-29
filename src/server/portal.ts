@@ -4,10 +4,13 @@ import { adminDb, withTenant, type Tx } from "@/db";
 import { billingAccess, type BillingStatus } from "@/lib/billing";
 import { hashPassword, passwordProblem, verifyPassword, burnPasswordCheck } from "@/lib/password";
 import { PORTAL_COOKIE, signPortalSetup, verifyPortalSession, verifyPortalSetup } from "@/lib/portal-tokens";
-import type { PortalInviteInput } from "@/lib/schemas";
+import type { BookingDetailsInput, PortalInviteInput } from "@/lib/schemas";
 import { sessionStillValid } from "@/lib/session";
+import { parseDay } from "@/lib/shipment";
 import { passwordFingerprint } from "@/lib/tokens";
+import { answerQuote } from "./quotes";
 import { audit, getTenantConfig } from "./shared";
+import { visibleToCustomer } from "./shipment-files";
 
 /**
  * The customer portal. Customers are not staff: they have their own table, cookie and sign-in, and see only quotes,
@@ -124,14 +127,34 @@ export async function portalShipments(tx: Tx, email: string) {
   return tx.shipment.findMany({ where: { id: { in: rows.map((r) => r.id) }, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, include: { events: { orderBy: { createdAt: "desc" }, take: 1 } } });
 }
 
-/** Accept or decline a sent quote. Expired quotes can't be accepted: the customer should ask for a fresh price. */
-export async function respondToQuote(tx: Tx, auth: PortalAuth, id: string, accept: boolean, today: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const q = await portalQuote(tx, auth.email, id);
-  if (!q) return { ok: false, error: "That quote isn't available." };
-  if (q.status !== "SENT") return { ok: false, error: "This quote has already been answered." };
-  if (accept && q.validUntil && q.validUntil.toISOString().slice(0, 10) < today) return { ok: false, error: "This quote has expired. Ask for a new price." };
-  const to = accept ? "ACCEPTED" : "REJECTED";
-  await tx.quote.update({ where: { id }, data: { status: to, updatedAt: new Date() } });
-  await audit(tx, { tenantId: auth.tenantId, actorId: null, action: "quote.status", entity: "quote", entityId: id, before: { status: "SENT" }, after: { status: to, by: `portal:${auth.email}` } });
-  return { ok: true };
+/** Accept or decline a sent quote. Accepting creates the shipment. */
+export async function respondToQuote(tx: Tx, auth: PortalAuth, id: string, accept: boolean, today: string, termsHash?: string) {
+  if (!(await portalQuote(tx, auth.email, id))) return { ok: false as const, error: "That quote isn't available." };
+  return answerQuote(tx, auth.tenantId, id, { accept, by: auth.name, via: `portal:${auth.email}`, today, termsHash });
+}
+
+/** One shipment the customer may see, by the same rule as the list, with the files they may see. */
+export async function portalShipment(tx: Tx, email: string, id: string) {
+  const [hit] = await tx.$queryRaw<{ id: string; owner: boolean }[]>`
+    select s.id, coalesce(q.customer_email = ${email}, false) as owner from shipments s left join quotes q on q.id = s.quote_id
+    where s.id = ${id}::uuid and s.status <> 'CANCELLED'
+      and (lower(s.shipper->>'email') = ${email} or lower(s.consignee->>'email') = ${email} or lower(s.notify_party->>'email') = ${email} or q.customer_email = ${email})`;
+  if (!hit) return null;
+  const s = await tx.shipment.findUnique({ where: { id }, include: { events: { orderBy: { createdAt: "desc" } }, files: { where: visibleToCustomer(email), orderBy: { createdAt: "desc" } } } });
+  // Only the customer who accepted the quote fills in the booking, and only until the cargo moves.
+  return s && { ...s, canBook: hit.owner && s.status === "BOOKED" };
+}
+
+/** The accepted quote's missing half: who ships, who receives, what and when. */
+export async function saveBookingDetails(tx: Tx, auth: PortalAuth, id: string, d: BookingDetailsInput): Promise<{ ok: true; shipmentNo: number } | { ok: false; error: string }> {
+  const s = await portalShipment(tx, auth.email, id);
+  if (!s) return { ok: false, error: "That shipment isn't available." };
+  if (!s.canBook) return { ok: false, error: "This shipment is already on its way. Contact us to change its details." };
+  const party = (p: BookingDetailsInput["shipper"]) => ({ name: p.name, address: p.address, phone: p.phone ?? "", email: (p.email ?? "").toLowerCase(), taxId: p.taxId ?? "" });
+  await tx.shipment.update({ where: { id }, data: { shipper: party(d.shipper), consignee: party(d.consignee), goods: d.goods, customerRef: d.customerRef || null, etd: parseDay(d.readyOn) ?? s.etd, updatedAt: new Date() } });
+  // Packages still saying "To be confirmed" take the description; anything staff typed stays.
+  await tx.shipmentPackage.updateMany({ where: { shipmentId: id, description: "To be confirmed" }, data: { description: d.goods.slice(0, 300) } });
+  await tx.shipmentEvent.create({ data: { tenantId: auth.tenantId, shipmentId: id, status: s.status, note: `Booking details received from ${auth.name}${d.notes ? `: ${d.notes}` : ""}`.slice(0, 500) } });
+  await audit(tx, { tenantId: auth.tenantId, actorId: null, action: "shipment.booking_details", entity: "shipment", entityId: id, after: { by: `portal:${auth.email}` } });
+  return { ok: true, shipmentNo: s.shipmentNo };
 }

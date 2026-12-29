@@ -16,7 +16,7 @@ import { formatMoney } from "@/lib/money";
 import { BASIS_LABELS, chargesOf, daysLeft, SOURCE_LABELS, validOn, type RateBasis, type RateSource } from "@/lib/rates";
 import { SHIPMENT_MODES } from "@/lib/shipment";
 import { localDateString } from "@/lib/tz";
-import { can, requirePermission } from "@/server/auth";
+import { can, requireInternal } from "@/server/auth";
 import { archiveRateAction } from "@/server/rate-actions";
 import { expiringRates, listCarriers, searchRates } from "@/server/rates";
 
@@ -26,7 +26,7 @@ type SP = { mode?: string; from?: string; to?: string; equipment?: string; carri
 
 export default async function RatesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const auth = await requirePermission("booking.create");
+  const auth = await requireInternal("booking.create");
   const today = localDateString(new Date(), auth.tenant.timeZone);
   const { rows, carriers, expiring } = await withTenant(auth, async (tx) => ({
     rows: await searchRates(tx, { mode: sp.mode, origin: sp.from, destination: sp.to, equipment: sp.equipment, carrierId: sp.carrier, on: today, includeExpired: sp.expired === "1", includeArchived: sp.archived === "1" }),

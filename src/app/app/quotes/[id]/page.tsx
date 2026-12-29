@@ -1,4 +1,4 @@
-import { ArrowLeft, Mail, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/app/action-form";
@@ -13,7 +13,11 @@ import { MODE_LABELS, type TransportMode } from "@/lib/domain";
 import { formatDate } from "@/lib/format";
 import { belowMinimumMargin, computeTotals, linesOf, marginBp, nextQuoteStatuses, QUOTE_STATUS_LABELS } from "@/lib/freight-billing";
 import { formatMoney } from "@/lib/money";
-import { can, requirePermission } from "@/server/auth";
+import { LinkActionForm } from "@/components/app/link-action-form";
+import { Input } from "@/components/ui/field";
+import { formatDateTime } from "@/lib/format";
+import { sendQuoteAction } from "@/server/quote-link-actions";
+import { can, isInternal, requirePermission } from "@/server/auth";
 import { quoteToShipmentAction, setQuoteStatusAction } from "@/server/billing-doc-actions";
 import { formatQuoteNo, formatShipmentNo, getTenantConfig } from "@/server/shared";
 
@@ -32,8 +36,9 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
   if (!data) notFound();
   const { q, shipment, config, offices } = data;
   const no = formatQuoteNo(q.quoteNo);
-  const subject = encodeURIComponent(`Quote ${no}: ${q.origin} to ${q.destination}`);
-  const next = nextQuoteStatuses(q.status);
+  // Sending has its own button, which emails the customer and gives the link.
+  const next = nextQuoteStatuses(q.status).filter((s) => s !== "SENT");
+  const sendable = q.status === "DRAFT" || q.status === "SENT";
 
   return (
     <>
@@ -43,7 +48,6 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
           <CardHeader title={`${no} · ${q.customerCompany || q.customerName}`} description={<span className="inline-flex items-center gap-2"><QuoteStatusBadge status={q.status} />{MODE_LABELS[q.mode as TransportMode] ?? q.mode}</span>} />
           <CardBody className="flex flex-wrap items-start gap-3">
             {q.status !== "ACCEPTED" && <ButtonLink href={`/app/quotes/${q.id}/edit`} variant="secondary"><Pencil className="size-4" aria-hidden />Edit</ButtonLink>}
-            {q.customerEmail && <ButtonLink href={`mailto:${q.customerEmail}?subject=${subject}`} variant="secondary"><Mail className="size-4" aria-hidden />Email customer</ButtonLink>}
             <PrintButton label="Print or save as PDF" />
             {next.map((to) => (
               <ActionForm key={to} action={setQuoteStatusAction} reset={false} submitLabel={to === "DRAFT" ? "Reopen as draft" : `Mark ${QUOTE_STATUS_LABELS[to].toLowerCase()}`} className="[&>button]:mt-0">
@@ -61,8 +65,20 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
             {can(auth, "payment.record") && <ButtonLink href={`/app/invoices/new?quote=${q.id}`} variant="secondary">Create invoice</ButtonLink>}
             {!auth.officeId && <OfficePicker offices={offices} kind="quote" id={q.id} officeId={q.officeId} />}
           </CardBody>
+          {(sendable || q.sentAt || q.answeredAt) && (
+            <CardBody className="space-y-3 border-t border-line text-sm">
+              {q.sentAt && <p className="text-muted">Sent {formatDateTime(q.sentAt)}{q.status === "SENT" ? (q.viewedAt ? ` · opened ${formatDateTime(q.viewedAt)}` : " · not opened yet") : ""}{q.status === "DRAFT" ? ". Changed since: the customer can't accept it until you send it again." : ""}</p>}
+              {q.answeredAt && <p><strong>{q.answeredBy}</strong> {q.status === "ACCEPTED" ? "accepted" : "declined"} on {formatDateTime(q.answeredAt)}{q.declineReason ? `: "${q.declineReason}"` : "."}</p>}
+              {sendable && (
+                <LinkActionForm action={sendQuoteAction} submitLabel={`${q.sentAt ? "Send again" : "Send"}${q.customerEmail ? ` to ${q.customerEmail}` : " (get the link)"}`} className="max-w-xl">
+                  <input type="hidden" name="id" value={q.id} />
+                  {q.customerEmail && <Input name="message" aria-label="Message (optional)" placeholder="Add a short message (optional)" maxLength={1000} />}
+                </LinkActionForm>
+              )}
+            </CardBody>
+          )}
         </Card>
-        {(() => {
+        {isInternal(auth) && (() => {
           const t = computeTotals(linesOf(q.lines), q.taxBp);
           if (t.costed === 0) return null;
           const low = belowMinimumMargin(t, config.minMarginBp);

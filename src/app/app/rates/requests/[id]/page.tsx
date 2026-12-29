@@ -14,7 +14,7 @@ import { MODE_LABELS, type TransportMode } from "@/lib/domain";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { BASIS_LABELS, chargesOf, type RateBasis } from "@/lib/rates";
-import { can, requirePermission } from "@/server/auth";
+import { can, requireInternal } from "@/server/auth";
 import { appBaseUrl } from "@/server/base-url";
 import { mailConfigured } from "@/server/mail";
 import { addRecipientAction, resendRateRequestAction, saveReplyAsRateAction, setRateRequestStatusAction } from "@/server/rate-request-actions";
@@ -26,7 +26,7 @@ export const metadata = { title: "Rate request" };
 const STATUS = { PENDING: { label: "Waiting", tone: "warn" }, REPLIED: { label: "Replied", tone: "ok" }, DECLINED: { label: "Declined", tone: "neutral" } } as const;
 
 export default async function RateRequestPage({ params, searchParams }: PageProps<"/app/rates/requests/[id]"> & { searchParams: Promise<{ emailed?: string }> }) {
-  const auth = await requirePermission("booking.create");
+  const auth = await requireInternal("booking.create");
   const { id } = await params;
   const { emailed } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();

@@ -9,7 +9,7 @@ import { addDays } from "@/lib/freight-billing";
 import { formatMoney } from "@/lib/money";
 import { localDateString } from "@/lib/tz";
 import { cn } from "@/lib/utils";
-import { requirePermission } from "@/server/auth";
+import { requireInternal } from "@/server/auth";
 import { freightAnalytics, type Money } from "@/server/analytics";
 
 export const metadata = { title: "Analytics" };
@@ -22,7 +22,7 @@ const money = (m: Money) => {
 const pct = (bp: number | null) => (bp === null ? "—" : `${Math.round(bp / 10) / 10}%`);
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
-  const auth = await requirePermission("invoice.view");
+  const auth = await requireInternal("invoice.view");
   const { days: raw } = await searchParams;
   const days = raw && raw in PERIODS ? raw : "90";
   const today = localDateString(new Date(), auth.tenant.timeZone);

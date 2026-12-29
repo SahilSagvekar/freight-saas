@@ -2,12 +2,12 @@ import { AppNav } from "@/components/app/nav";
 import { Alert } from "@/components/ui/alert";
 import Link from "next/link";
 import { navFor, PORTAL_LABEL, portalFor } from "@/lib/portals";
-import { requireAuth } from "@/server/auth";
+import { isInternal, requireAuth } from "@/server/auth";
 import { logoutAction } from "@/server/session-actions";
 
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const auth = await requireAuth();
-  const items = navFor(auth.permissions, auth.tenant.workspaceKind);
+  const items = navFor(auth.permissions, auth.tenant.workspaceKind, !isInternal(auth));
   const portal = portalFor(auth.permissions);
 
   return (

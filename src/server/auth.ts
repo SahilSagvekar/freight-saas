@@ -6,6 +6,10 @@ import type { Permission, WorkspaceKind } from "@/lib/domain";
 import { billingAccess, type Access, type BillingStatus } from "@/lib/billing";
 import { SESSION_COOKIE, sessionStillValid, verifySessionFull } from "@/lib/session";
 
+/** An outside agent never runs your workspace or handles your buy rates, whatever role they were given. */
+const NOT_FOR_AGENTS: Permission[] = ["rates.manage", "settings.manage", "team.manage"];
+export const permissionsFor = (granted: readonly Permission[], officeKind?: string | null): Set<Permission> => new Set(officeKind === "AGENT" ? granted.filter((p) => !NOT_FOR_AGENTS.includes(p)) : granted);
+
 export type AuthContext = {
   userId: string;
   tenantId: string;
@@ -70,7 +74,7 @@ export const getAuth = cache(async (): Promise<AuthContext | null> => {
     name: loaded.row.name,
     email: loaded.row.email,
     roleName: loaded.row.roleName,
-    permissions: new Set(loaded.row.permissions as Permission[]),
+    permissions: permissionsFor(loaded.row.permissions as Permission[], loaded.row.office?.kind),
     tenant: {
       id: loaded.tenant.id,
       name: loaded.tenant.name,
@@ -107,11 +111,31 @@ export async function requirePermission(permission: Permission): Promise<AuthCon
 }
 
 /**
+ * False for people in an outside agent's office. They sell at your sell price: buy rates, costs, margins, carriers'
+ * answers, other customers and website inquiries stay with your own staff.
+ */
+export const isInternal = (auth: AuthContext) => auth.office?.kind !== "AGENT";
+
+/** requirePermission, for screens that outside agents must not see. */
+export async function requireInternal(permission: Permission): Promise<AuthContext> {
+  const auth = await requirePermission(permission);
+  if (!isInternal(auth)) redirect("/app/no-access");
+  return auth;
+}
+
+/**
  * For anything that changes data. Same as requirePermission, plus: when the operator's trial or subscription has
  * lapsed they can still look around and export, but not sell, so this sends them to the billing page instead.
  */
 export async function requireWrite(permission: Permission): Promise<AuthContext> {
   const auth = await requirePermission(permission);
   if (auth.billing.level !== "full") redirect("/app/billing?locked=1");
+  return auth;
+}
+
+/** requireWrite, for changes that outside agents must not make. */
+export async function requireInternalWrite(permission: Permission): Promise<AuthContext> {
+  const auth = await requireWrite(permission);
+  if (!isInternal(auth)) redirect("/app/no-access");
   return auth;
 }

@@ -22,10 +22,10 @@ export function smtpTransport(): Transporter {
 }
 
 /** Returns true only when the SMTP server accepted the message. Never throws, so an email outage can't break a signup. */
-export async function sendMail(to: string, email: Email): Promise<boolean> {
+export async function sendMail(to: string, email: Email, options: { replyTo?: string } = {}): Promise<boolean> {
   if (!mailConfigured()) return false;
   try {
-    await smtpTransport().sendMail({ from: process.env.MAIL_FROM, to, subject: email.subject, text: email.text, html: email.html });
+    await smtpTransport().sendMail({ from: process.env.MAIL_FROM, to, subject: email.subject, text: email.text, html: email.html, replyTo: options.replyTo });
     return true;
   } catch (e) {
     // The server's reply says why (bad login, blocked sender). It never contains the password.

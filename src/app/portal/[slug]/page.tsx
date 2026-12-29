@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { EstimateTable } from "@/components/portal/estimate-table";
-import { RequestQuoteForm } from "@/components/portal/portal-forms";
+import { BookPriceForm, RequestQuoteForm } from "@/components/portal/portal-forms";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { QuoteStatusBadge, InvoiceStatusBadge } from "@/components/app/bill-status";
 import { Badge } from "@/components/ui/badge";
@@ -39,7 +39,7 @@ export default async function PortalHome({ params, searchParams }: PageProps<"/p
     quotes: await portalQuotes(tx, me.email),
     shipments: await portalShipments(tx, me.email),
     invoices: await portalInvoices(tx, me.email),
-    estimates: op.showPrices && priceMode && sp.from && sp.to ? await customerEstimates(tx, { mode: priceMode, origin: sp.from, destination: sp.to, cargo: { containers: num(sp.containers), kg: num(sp.kg), cbm: num(sp.cbm) }, today }) : null,
+    estimates: op.showPrices && priceMode && sp.from && sp.to ? await customerEstimates(tx, { mode: priceMode, origin: sp.from, destination: sp.to, cargo: { containers: num(sp.containers), kg: num(sp.kg), cbm: num(sp.cbm) }, today, customerEmail: me.email }) : null,
   }));
   const open = data.invoices.filter((i) => i.status === "UNPAID");
 
@@ -69,7 +69,7 @@ export default async function PortalHome({ params, searchParams }: PageProps<"/p
             <ul className="divide-y divide-line">
               {data.shipments.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
-                  <span><span className="font-medium">{formatShipmentNo(s.shipmentNo)}</span> · {s.origin} → {s.destination}<span className="block text-xs text-muted">{MODE_LABELS[s.mode as TransportMode]}{s.eta ? ` · ETA ${formatDate(s.eta)}` : ""}{s.events[0]?.location ? ` · last seen ${s.events[0].location}` : ""}</span></span>
+                  <span><Link href={`/portal/${slug}/shipments/${s.id}`} className="font-medium text-brand-700 hover:underline">{formatShipmentNo(s.shipmentNo)}</Link> · {s.origin} → {s.destination}<span className="block text-xs text-muted">{MODE_LABELS[s.mode as TransportMode]}{s.eta ? ` · ETA ${formatDate(s.eta)}` : ""}{s.events[0]?.location ? ` · last seen ${s.events[0].location}` : ""}</span></span>
                   <span className="flex items-center gap-3"><Badge tone={s.status === "DELIVERED" ? "ok" : "brand"}>{SHIPMENT_STATUS_LABELS[s.status as ShipmentStatus] ?? s.status}</Badge><Link href={`/track/${trackingCode(s.id)}`} className="text-brand-700 hover:underline">Track</Link></span>
                 </li>
               ))}
@@ -105,6 +105,7 @@ export default async function PortalHome({ params, searchParams }: PageProps<"/p
                 <div className="sm:col-span-6"><button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">Get prices</button></div>
               </form>
               {data.estimates && <EstimateTable rows={data.estimates} />}
+              {data.estimates && data.estimates.length > 0 && <BookPriceForm slug={slug} options={data.estimates.map((e, i) => ({ rateId: e.rateId, label: `${i === 0 ? "Best price" : `Option ${i + 1}`}: ${formatMoney(e.sell, e.currency)} (${e.equipment})` }))} search={{ mode: priceMode!, origin: sp.from!, destination: sp.to!, containers: sp.containers ?? "", weightKg: sp.kg ?? "", volumeCbm: sp.cbm ?? "" }} />}
             </CardBody>
           </Card>
         )}

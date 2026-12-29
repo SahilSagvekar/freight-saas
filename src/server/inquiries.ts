@@ -19,7 +19,7 @@ export async function loadInquiryOperator(slug: string): Promise<PublicInquiryOp
   return { id: t.id, name: t.name, slug: t.slug, thanks: config.inquiryThanks };
 }
 
-export async function createInquiry(tx: Tx, ctx: { tenantId: string; actorId: string | null; source: "FORM" | "STAFF" | "PORTAL" | "CALCULATOR" | "API" }, input: InquiryInput) {
+export async function createInquiry(tx: Tx, ctx: { tenantId: string; actorId: string | null; source: "FORM" | "STAFF" | "PORTAL" | "CALCULATOR" | "API" | "EMAIL"; sourceText?: string }, input: InquiryInput) {
   const inquiryNo = await nextNumber(tx, ctx.tenantId, "inquiry");
   const row = await tx.inquiry.create({
     data: {
@@ -36,6 +36,11 @@ export async function createInquiry(tx: Tx, ctx: { tenantId: string; actorId: st
       weightKg: input.weightKg ?? null,
       readyOn: input.readyOn ? new Date(`${input.readyOn}T00:00:00.000Z`) : null,
       message: input.message || null,
+      volumeCbm: input.volumeCbm ?? null,
+      containers: input.containers ?? null,
+      pallets: input.pallets ?? null,
+      equipment: input.equipment || null,
+      sourceText: ctx.sourceText ?? null,
       source: ctx.source,
     },
   });
@@ -43,8 +48,8 @@ export async function createInquiry(tx: Tx, ctx: { tenantId: string; actorId: st
   return row;
 }
 
-/** Emails the team about a new inquiry, and (if mail is set up) the visitor a receipt. Never throws. */
-export async function notifyInquiry(tenantId: string, inquiryId: string): Promise<void> {
+/** Emails the team about a new inquiry, and (if mail is set up, unless `receipt` is false) the visitor a receipt. Never throws. */
+export async function notifyInquiry(tenantId: string, inquiryId: string, opts: { receipt?: boolean } = {}): Promise<void> {
   try {
     const [{ sendMail }, { inquiryAlertEmail, inquiryReceivedEmail }] = await Promise.all([import("./mail"), import("@/lib/email-templates")]);
     const data = await withTenant(tenantId, async (tx) => ({ row: await tx.inquiry.findUnique({ where: { id: inquiryId } }), config: await getTenantConfig(tx) }));
@@ -54,8 +59,10 @@ export async function notifyInquiry(tenantId: string, inquiryId: string): Promis
     const r = data.row;
     const route = `${r.origin} → ${r.destination}`;
     const alert = inquiryAlertEmail({ operator: operator.name, no: formatInquiryNo(r.inquiryNo), name: r.name, company: r.company, mode: MODE_LABELS[r.mode as TransportMode] ?? r.mode, route, cargo: r.cargo, url: `${base}/app/inquiries/${r.id}` });
-    for (const to of parseEmails(data.config.inquiryNotify)) await sendMail(to, alert);
-    await sendMail(r.email, inquiryReceivedEmail({ name: r.name, operator: operator.name, message: data.config.inquiryThanks, route }));
+    // Never write to our own intake address: that would come straight back as another inquiry.
+    const own = process.env.INBOUND_EMAIL_DOMAIN?.toLowerCase();
+    for (const to of parseEmails(data.config.inquiryNotify).filter((a) => !own || !a.endsWith(`@${own}`))) await sendMail(to, alert);
+    if (opts.receipt !== false) await sendMail(r.email, inquiryReceivedEmail({ name: r.name, operator: operator.name, message: data.config.inquiryThanks, route }));
   } catch (e) {
     console.error("inquiry notification failed", e);
   }

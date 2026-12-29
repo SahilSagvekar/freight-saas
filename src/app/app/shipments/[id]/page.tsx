@@ -15,7 +15,8 @@ import { MODE_LABELS, type TransportMode } from "@/lib/domain";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { ACTIVE_SHIPMENT_STATUSES, airChargeableKg, conveyanceText, DOC_LABELS, isShipmentMode, nextShipmentStatuses, packageTotals, REFERENCE_LABELS, SHIPMENT_STATUS_LABELS, TRANSPORT_DOC_TITLE, type ShipmentMode } from "@/lib/shipment";
-import { requirePermission } from "@/server/auth";
+import { ShipmentFilesCard } from "@/components/app/shipment-files-card";
+import { isInternal, requirePermission } from "@/server/auth";
 import { setShipmentStatusAction } from "@/server/shipment-actions";
 import { receiptTotals } from "@/server/warehouse";
 import { assignReceiptsAction, unassignReceiptAction } from "@/server/warehouse-actions";
@@ -51,16 +52,17 @@ export default async function ShipmentPage({ params }: PageProps<"/app/shipments
   const data = await withTenant(auth, async (tx) => {
     const s = await getShipment(tx, id);
     if (!s) return null;
-    const inquiry = s.inquiryId ? await tx.inquiry.findUnique({ where: { id: s.inquiryId }, select: { id: true, inquiryNo: true } }) : null;
+    const inquiry = s.inquiryId && isInternal(auth) ? await tx.inquiry.findUnique({ where: { id: s.inquiryId }, select: { id: true, inquiryNo: true } }) : null;
     const receipts = await tx.warehouseReceipt.findMany({ where: { shipmentId: id }, orderBy: { receiptNo: "asc" }, select: { id: true, receiptNo: true, shipper: true, packages: true } });
     const onHand = await tx.warehouseReceipt.findMany({ where: { status: "ON_HAND" }, orderBy: { receivedAt: "desc" }, take: 50, select: { id: true, receiptNo: true, shipper: true, destination: true, packages: true } });
     const tracking = await tx.trackingSubscription.findMany({ where: { shipmentId: id }, orderBy: { createdAt: "desc" } });
     const usage = trackingConfigured() && s.mode === "OCEAN" ? await trackingUsage(tx) : { used: 0, limit: 0 };
     const offices = auth.officeId ? [] : await tx.office.findMany({ select: { id: true, name: true, active: true }, orderBy: { name: "asc" } });
-    return { s, inquiry, receipts, onHand, tracking, usage, offices };
+    const files = await tx.shipmentFile.findMany({ where: { shipmentId: id }, orderBy: { createdAt: "desc" } });
+    return { files, s, inquiry, receipts, onHand, tracking, usage, offices };
   });
   if (!data) notFound();
-  const { s, inquiry, receipts, onHand, tracking, usage, offices } = data;
+  const { files, s, inquiry, receipts, onHand, tracking, usage, offices } = data;
   const open = (ACTIVE_SHIPMENT_STATUSES as readonly string[]).includes(s.status);
   const lines = packageLinesOf(s.packages);
   const totals = packageTotals(lines);
@@ -121,6 +123,7 @@ export default async function ShipmentPage({ params }: PageProps<"/app/shipments
             </ul>
             {totals.linesWithoutWeight > 0 && <CardBody className="border-t border-line text-xs text-muted">{totals.linesWithoutWeight} line(s) have no weight yet, so the totals are low.</CardBody>}
           </Card>
+          <ShipmentFilesCard shipmentId={s.id} files={files} canEdit={canEdit} />
           {s.mode === "OCEAN" && <LiveTrackingCard shipmentId={s.id} subs={tracking} configured={trackingConfigured()} canEdit={canEdit} usage={usage} defaults={{ containerNo: s.containerNo, masterNo: s.masterNo }} />}
           {s.notes && (
             <Card><CardHeader title="Internal notes" /><CardBody className="whitespace-pre-wrap text-sm">{s.notes}</CardBody></Card>

@@ -10,7 +10,7 @@ import { EmptyState, PageHeader } from "@/components/ui/page";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { adminDb, withTenant } from "@/db";
 import { formatDateTime } from "@/lib/format";
-import { can, requirePermission } from "@/server/auth";
+import { can, requireInternal } from "@/server/auth";
 import { appBaseUrl } from "@/server/base-url";
 import { invitePortalUserAction, portalLinkAction, setPortalUserStatusAction } from "@/server/portal-actions";
 import { PORTAL_USER_COLUMNS } from "@/server/portal";
@@ -21,7 +21,7 @@ export const metadata = { title: "Customer portal" };
 const STATUS = { invited: { label: "Invited", tone: "warn" }, active: { label: "Active", tone: "ok" }, disabled: { label: "No access", tone: "neutral" } } as const;
 
 export default async function CustomersPage() {
-  const auth = await requirePermission("booking.create");
+  const auth = await requireInternal("booking.create");
   const { users, config } = await withTenant(auth, async (tx) => ({ users: await tx.portalUser.findMany({ orderBy: [{ status: "asc" }, { name: "asc" }], select: PORTAL_USER_COLUMNS }), config: await getTenantConfig(tx) }));
   const slug = (await adminDb().tenant.findUniqueOrThrow({ where: { id: auth.tenantId }, select: { slug: true } })).slug;
   const url = `${await appBaseUrl()}/portal/${slug}`;

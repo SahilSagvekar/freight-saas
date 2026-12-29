@@ -78,6 +78,8 @@ model Tenant {
   portalUsers     PortalUser[]
   apiKeys         ApiKey[]
   trackingSubscriptions TrackingSubscription[]
+  marginRules     MarginRule[]
+  shipmentFiles   ShipmentFile[]
 
   @@map("tenants")
 }
@@ -478,8 +480,15 @@ model Inquiry {
   status      String    @default("NEW")
   /// Private to staff; never shown to the visitor.
   notes       String?
-  /// FORM | STAFF | PORTAL | CALCULATOR | API
+  /// FORM | STAFF | PORTAL | CALCULATOR | API | EMAIL
   source      String    @default("FORM")
+  /// The email this was read from (source EMAIL). Staff only.
+  sourceText  String?   @map("source_text")
+  volumeCbm   Float?    @map("volume_cbm")
+  containers  Int?
+  pallets     Int?
+  /// 40HC, LCL, FTL ... when the customer said.
+  equipment   String?
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -535,6 +544,7 @@ model Shipment {
   packages ShipmentPackage[]
   events   ShipmentEvent[]
   warehouseReceipts WarehouseReceipt[]
+  files         ShipmentFile[]
 
   @@unique([tenantId, shipmentNo], map: "shipments_tenant_no_idx")
   @@index([tenantId, status, createdAt], map: "shipments_tenant_status_idx")
@@ -618,6 +628,13 @@ model Quote {
   createdBy       String?   @map("created_by") @db.Uuid
   /// Set from the signed-in person's office (see withTenant); null for head-office records visible to everyone.
   officeId        String?   @default(dbgenerated("(NULLIF(current_setting('app.office_id'::text, true), ''::text))::uuid")) @map("office_id") @db.Uuid
+  /// When it was last sent, first opened by the customer, and answered.
+  sentAt          DateTime? @map("sent_at") @db.Timestamptz(6)
+  viewedAt        DateTime? @map("viewed_at") @db.Timestamptz(6)
+  answeredAt      DateTime? @map("answered_at") @db.Timestamptz(6)
+  /// The name the customer typed when accepting, or the portal user's name.
+  answeredBy      String?   @map("answered_by")
+  declineReason   String?   @map("decline_reason")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -722,6 +739,7 @@ model Carrier {
   rates      Rate[]
   sheets     RateSheet[]
   recipients RateRequestRecipient[]
+  marginRules MarginRule[]
 
   @@unique([tenantId, name], map: "carriers_tenant_name_idx")
   @@map("carriers")
@@ -937,4 +955,52 @@ model TrackingSubscription {
   @@index([tenantId, createdAt], map: "tracking_subscriptions_tenant_idx")
   @@index([shipmentId], map: "tracking_subscriptions_shipment_idx")
   @@map("tracking_subscriptions")
+}
+
+/// A markup for some customers, lanes or carriers. The most specific matching rule beats the office and workspace markup.
+model MarginRule {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  /// An email ("priya@acme.com") or a whole company's domain ("@acme.com"), lower case.
+  customer    String?
+  mode        String?
+  origin      String?
+  destination String?
+  equipment   String?
+  carrierId   String?  @map("carrier_id") @db.Uuid
+  markupBp    Int      @map("markup_bp")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  carrier Carrier? @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, active], map: "margin_rules_tenant_idx")
+  @@map("margin_rules")
+}
+
+/// A file on a shipment. The bytes live in file storage (see src/server/storage.ts); this row is who may see them.
+model ShipmentFile {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  shipmentId      String   @map("shipment_id") @db.Uuid
+  name            String
+  mimeType        String   @map("mime_type")
+  size            Int
+  storageKey      String   @unique(map: "shipment_files_storage_key") @map("storage_key")
+  /// Whether customers of this shipment can see it in the portal.
+  shared          Boolean  @default(false)
+  /// Staff member who added it; null when a customer did.
+  uploadedBy      String?  @map("uploaded_by") @db.Uuid
+  /// Portal customer who added it. They always see their own files.
+  uploadedByEmail String?  @map("uploaded_by_email")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId, createdAt], map: "shipment_files_shipment_idx")
+  @@map("shipment_files")
 }

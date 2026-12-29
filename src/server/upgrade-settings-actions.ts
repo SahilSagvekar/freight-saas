@@ -53,6 +53,11 @@ export async function saveCalculatorSettingsAction(f: FormData): Promise<ActionR
   return save(() => withTenant(auth, (tx) => setTenantSetting(tx, auth.tenantId, "calculatorEnabled", f.get("enabled") === "on")), "Calculator saved");
 }
 
+export async function saveEmailIntakeSettingsAction(f: FormData): Promise<ActionResult> {
+  const auth = await requireWrite("settings.manage");
+  return save(() => withTenant(auth, (tx) => setTenantSetting(tx, auth.tenantId, "emailIntakeEnabled", f.get("enabled") === "on")), "Email inbox saved");
+}
+
 export async function saveTrackingSettingsAction(f: FormData): Promise<ActionResult> {
   const auth = await requireWrite("settings.manage");
   const n = z.coerce.number().int().min(0, "Enter 0 or more").max(100_000).safeParse(text(f, "limit") || "0");

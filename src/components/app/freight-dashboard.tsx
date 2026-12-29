@@ -9,7 +9,7 @@ import { withTenant } from "@/db";
 import { formatDateTime } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { localDateString } from "@/lib/tz";
-import { can, type AuthContext } from "@/server/auth";
+import { can, isInternal, type AuthContext } from "@/server/auth";
 import { freightDashboardCounts } from "@/server/freight-invoices";
 import { listInquiries } from "@/server/inquiries";
 import { formatInquiryNo, formatShipmentNo } from "@/server/shared";
@@ -18,7 +18,9 @@ import { ACTIVE_SHIPMENT_STATUSES } from "@/lib/shipment";
 
 /** The home screen of a freight workspace. Each block appears only if the signed-in role can open what it links to. */
 export async function FreightDashboard({ auth }: { auth: AuthContext }) {
+  // Website inquiries stay with your own team; agents bring their own customers.
   const canQuote = can(auth, "booking.create");
+  const canInbox = canQuote && isInternal(auth);
   const canShip = can(auth, "booking.view");
   const canInvoice = can(auth, "invoice.view");
   const today = localDateString(new Date(), auth.tenant.timeZone);
@@ -27,12 +29,12 @@ export async function FreightDashboard({ auth }: { auth: AuthContext }) {
   const d = await withTenant(auth, async (tx) => {
     // The four count blocks are one query; the two short lists are the only other round trips.
     const counts = await freightDashboardCounts(tx, currency, today);
-    const newInquiries = canQuote ? await listInquiries(tx, { status: "NEW", limit: 5 }) : [];
+    const newInquiries = canInbox ? await listInquiries(tx, { status: "NEW", limit: 5 }) : [];
     const active = canShip ? await listShipments(tx, { status: "active", limit: 5 }) : [];
     const n = (o: Record<string, number>, k: string) => o[k] ?? 0;
     const shipBy = counts.shipments;
     return {
-      inquiries: canQuote ? { NEW: n(counts.inquiries, "NEW") } : null,
+      inquiries: canInbox ? { NEW: n(counts.inquiries, "NEW") } : null,
       newInquiries,
       quotes: canQuote ? { DRAFT: n(counts.quotes, "DRAFT"), SENT: n(counts.quotes, "SENT") } : null,
       shipments: canShip ? { by: shipBy, active: ACTIVE_SHIPMENT_STATUSES.reduce((sum, st) => sum + n(shipBy, st), 0) } : null,
@@ -53,7 +55,7 @@ export async function FreightDashboard({ auth }: { auth: AuthContext }) {
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        {canQuote && (
+        {canInbox && (
           <Card>
             <CardHeader title="New inquiries" action={<Link className="text-sm text-brand-700 hover:underline" href="/app/inquiries">See all</Link>} />
             {d.newInquiries.length === 0 ? (

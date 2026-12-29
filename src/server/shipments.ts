@@ -193,3 +193,15 @@ export async function createShipmentFromInquiry(tx: Tx, ctx: Ctx, inquiryId: str
   }
   return { id: row.id, created: true };
 }
+
+/** A tracking update from an outside system. With a status the shipment moves (by the usual rules); otherwise it is a note in the history. */
+export async function pushShipmentEvent(tx: Tx, ctx: Ctx, id: string, e: { status?: ShipmentStatus; location?: string; note?: string }): Promise<{ ok: true; status: string } | { ok: false; notFound: boolean; error: string }> {
+  const row = await tx.shipment.findUnique({ where: { id }, select: { status: true } });
+  if (!row) return { ok: false, notFound: true, error: "No such shipment." };
+  if (e.status && e.status !== row.status) {
+    const res = await setShipmentStatus(tx, ctx, id, e.status, { note: e.note, location: e.location });
+    return res.ok ? { ok: true, status: res.shipment.status } : { ok: false, notFound: false, error: res.error };
+  }
+  await tx.shipmentEvent.create({ data: { tenantId: ctx.tenantId, shipmentId: id, status: row.status, note: blank(e.note), location: blank(e.location), actorId: ctx.actorId } });
+  return { ok: true, status: row.status };
+}

@@ -10,13 +10,13 @@ import { withTenant } from "@/db";
 import { MODE_LABELS, type TransportMode } from "@/lib/domain";
 import { CARRIER_KIND_LABELS, CARRIER_KINDS, type CarrierKind } from "@/lib/rates";
 import { SHIPMENT_MODES } from "@/lib/shipment";
-import { can, requirePermission } from "@/server/auth";
+import { can, requireInternal } from "@/server/auth";
 import { saveCarrierAction, setCarrierActiveAction } from "@/server/rate-actions";
 
 export const metadata = { title: "Carriers" };
 
 export default async function CarriersPage() {
-  const auth = await requirePermission("booking.create");
+  const auth = await requireInternal("booking.create");
   const rows = await withTenant(auth, (tx) => tx.carrier.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }], include: { _count: { select: { rates: { where: { active: true } } } } } }));
   const manage = can(auth, "rates.manage");
   return (

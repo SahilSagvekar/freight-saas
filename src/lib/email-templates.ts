@@ -109,6 +109,22 @@ export function portalInviteEmail(p: { name: string; operator: string; url: stri
   };
 }
 
+export function quoteEmail(p: { operator: string; customer: string; quoteNo: string; route: string; total: string; validUntil: string | null; message?: string; url: string }): Email {
+  const intro = `Here is your freight quote ${p.quoteNo} for ${p.route}: ${p.total}.`;
+  const valid = p.validUntil ? `The price is valid until ${p.validUntil}.` : "";
+  const action = "Open it to see every charge, then accept or decline online. No login needed.";
+  const paragraphs = [`Hi ${p.customer},`, ...(p.message ? [p.message] : []), intro, ...(valid ? [valid] : []), action];
+  return {
+    subject: `Quote ${p.quoteNo} from ${p.operator}: ${p.route}`,
+    text: `${paragraphs.join("\n\n")}\n\n${p.url}\n\n${p.operator}\n`,
+    html: shell(`Your quote from ${p.operator}`, paragraphs, { label: "View and accept the quote", url: p.url }, `Sent by ${p.operator}. The link is private to you.`),
+  };
+}
+
+export function staffNoticeEmail(p: { subject: string; lines: string[]; url: string }): Email {
+  return { subject: p.subject, text: `${p.lines.join("\n")}\n\n${p.url}\n`, html: shell(p.subject, p.lines, { label: "Open in Harborline", url: p.url }) };
+}
+
 export function portalRequestAlertEmail(p: { operator: string; customer: string; route: string; cargo: string; url: string }): Email {
   return {
     subject: `New quote request from ${p.customer}`,

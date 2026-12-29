@@ -9,14 +9,14 @@ import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { withTenant } from "@/db";
 import { MODE_LABELS, type TransportMode } from "@/lib/domain";
 import { formatDate } from "@/lib/format";
-import { can, requirePermission } from "@/server/auth";
+import { can, requireInternal } from "@/server/auth";
 import { listRateRequests } from "@/server/rate-requests";
 import { formatRateRequestNo } from "@/server/shared";
 
 export const metadata = { title: "Rate requests" };
 
 export default async function RateRequestsPage() {
-  const auth = await requirePermission("booking.create");
+  const auth = await requireInternal("booking.create");
   const rows = await withTenant(auth, (tx) => listRateRequests(tx));
   const manage = can(auth, "rates.manage");
   return (

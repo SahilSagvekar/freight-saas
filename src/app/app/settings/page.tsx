@@ -10,6 +10,7 @@ import { ITEM_KINDS, KIND_LABELS, type Capacities, type FieldDef, type ItemKind 
 import { CURRENCIES, currencyLabel } from "@/lib/currencies";
 import { FIELD_PRESETS } from "@/lib/field-presets";
 import { fromMinor } from "@/lib/money";
+import { inboundAddress } from "@/server/email-intake";
 import { requirePermission } from "@/server/auth";
 import { Alert } from "@/components/ui/alert";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -245,7 +246,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </CardBody>
           </Card>
         )}
-        {freight && <UpgradeSettings config={data.config} base={base} slug={slug} keys={data.keys} integrations={{ ai: aiConfigured(), tracking: trackingConfigured(), liveRates: liveRatesConfigured() ? liveRatesName() : null, mail: mailConfigured() }} />}
+        {freight && <UpgradeSettings config={data.config} base={base} slug={slug} keys={data.keys} integrations={{ inbox: inboundAddress(slug), ai: aiConfigured(), tracking: trackingConfigured(), liveRates: liveRatesConfigured() ? liveRatesName() : null, mail: mailConfigured() }} />}
       </div>
     </>
   );

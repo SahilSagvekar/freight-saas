@@ -7,12 +7,12 @@ import { Checkbox, Field, Input } from "@/components/ui/field";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format";
 import type { TenantConfig } from "@/server/shared";
-import { createApiKeyAction, revokeApiKeyAction, saveCalculatorSettingsAction, savePortalSettingsAction, savePricingSettingsAction, saveTrackingSettingsAction } from "@/server/upgrade-settings-actions";
+import { createApiKeyAction, revokeApiKeyAction, saveEmailIntakeSettingsAction, saveCalculatorSettingsAction, savePortalSettingsAction, savePricingSettingsAction, saveTrackingSettingsAction } from "@/server/upgrade-settings-actions";
 
 type Key = { id: string; name: string; prefix: string; lastUsedAt: Date | null; revokedAt: Date | null; createdAt: Date };
 
 /** Pricing, customer portal, calculator, tracking and API settings for freight workspaces. */
-export function UpgradeSettings({ config, base, slug, keys, integrations }: { config: TenantConfig; base: string; slug: string; keys: Key[]; integrations: { ai: boolean; tracking: boolean; liveRates: string | null; mail: boolean } }) {
+export function UpgradeSettings({ config, base, slug, keys, integrations }: { config: TenantConfig; base: string; slug: string; keys: Key[]; integrations: { inbox: string | null; ai: boolean; tracking: boolean; liveRates: string | null; mail: boolean } }) {
   const calculatorUrl = `${base}/calculate/${slug}`;
   const embed = `<iframe src="${calculatorUrl}" title="Freight price calculator" width="100%" height="900" style="border:0;max-width:720px"></iframe>`;
   return (
@@ -26,6 +26,19 @@ export function UpgradeSettings({ config, base, slug, keys, integrations }: { co
               <Field label="Minimum margin (%)" htmlFor="pr-min" hint="Quotes below this gross margin can't be sent. 0 turns the check off."><Input id="pr-min" name="minMargin" inputMode="decimal" defaultValue={config.minMarginBp / 100} /></Field>
             </div>
           </ActionForm>
+        </CardBody>
+      </Card>
+
+      <Card id="email">
+        <CardHeader title="Email to quote" description="Turn a customer's email into an inquiry with a draft quote. Paste one under Inquiries → Add from email, or forward it to your own address." />
+        <CardBody className="space-y-3">
+          {!integrations.ai && <Alert tone="info">AI reading isn&apos;t set up on this server, so details have to be typed in by hand.</Alert>}
+          {integrations.inbox ? (
+            <>
+              <ActionForm action={saveEmailIntakeSettingsAction} reset={false} submitLabel="Save"><Checkbox name="enabled" label="Turn my inquiry address on" defaultChecked={config.emailIntakeEnabled} /></ActionForm>
+              {config.emailIntakeEnabled && <p className="text-sm">Forward price requests to <span className="break-all font-medium">{integrations.inbox}</span>. Nobody is answered automatically: you check the draft and send it.</p>}
+            </>
+          ) : <p className="text-sm text-muted">Forwarding isn&apos;t set up on this server yet. Pasting works.</p>}
         </CardBody>
       </Card>
 

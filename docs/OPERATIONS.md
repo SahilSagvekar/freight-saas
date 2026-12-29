@@ -200,3 +200,50 @@ that already has `settings.manage` (and to the system Manager role).
 - **REST API** at `/api/v1/*` with workspace API keys (Settings → API keys). Only a SHA-256 of each key is stored.
   600 requests a minute per key. Costs and margins are never returned except by `GET /api/v1/rates`, which is your own
   buy rates: keep keys private.
+
+Agents (people in an office of kind *Agent*) never get `rates.manage`, `settings.manage` or `team.manage`, whatever their
+role says, and every screen that shows costs refuses them.
+
+## Quote links, files and email intake
+
+Migration 12 adds these. It only adds columns and tables.
+
+**Files.** Without configuration, files are stored on the server in `FILES_DIR` (default `~/harborline-files`, outside the
+app folder, so deploys don't touch it). **The nightly database backup does not include them**: back that folder up too, or
+use a bucket. To use Cloudflare R2, Backblaze B2 or S3 set all four of `FILES_S3_ENDPOINT` (R2:
+`https://<account id>.r2.cloudflarestorage.com`), `FILES_S3_BUCKET`, `FILES_S3_KEY_ID` and `FILES_S3_SECRET`. Decide before
+customers upload: switching later does not move existing files. On Vercel the bucket is required. Each workspace may store
+1 GB (`FILES_TENANT_LIMIT_MB`).
+
+Behind nginx, raise its upload limit (the default is 1 MB): `client_max_body_size 10m;` in the server block.
+
+**Email intake.** Reading emails needs an AI key (see above); without one, details are typed in by hand. Pasting needs nothing
+else. For forwarding, set `INBOUND_EMAIL_DOMAIN` (a domain or subdomain used only for this, e.g. `in.example.com`) and
+`INBOUND_EMAIL_SECRET` (`openssl rand -hex 32`). Each workspace then sees its own address under Settings → Email to quote and
+switches it on there. Any mail service that can POST JSON works:
+
+```
+POST https://YOUR_APP/api/inbound-email        Authorization: Bearer <INBOUND_EMAIL_SECRET>
+{ "to": "...", "from": "Name <a@b.com>", "subject": "...", "text": "...", "messageId": "..." }
+```
+
+With Cloudflare Email Routing (free), route the domain's catch-all to this worker, with `APP_URL` and `SECRET` as variables:
+
+```js
+import PostalMime from "postal-mime";
+export default {
+  async email(message, env) {
+    const mail = await PostalMime.parse(message.raw);
+    const text = mail.text || (mail.html || "").replace(/<[^>]+>/g, " ");
+    const res = await fetch(`${env.APP_URL}/api/inbound-email`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${env.SECRET}` },
+      body: JSON.stringify({ to: message.to, from: mail.from ? `${mail.from.name || ""} <${mail.from.address}>` : message.from, subject: (mail.subject || "").slice(0, 1000), text: text.slice(0, 100000), messageId: mail.messageId }),
+    });
+    if (!res.ok) throw new Error(`Harborline answered ${res.status}`);
+  },
+};
+```
+
+**Tracking from other services.** `POST /api/v1/shipments/:id/events` with `{ "status"?, "location"?, "note"? }` and a workspace
+API key adds to a shipment's history, so air or road tracking can be pushed in from any provider or automation.

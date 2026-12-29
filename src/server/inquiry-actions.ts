@@ -7,7 +7,7 @@ import { withTenant } from "@/db";
 import { INQUIRY_STATUSES, type InquiryStatus } from "@/lib/domain";
 import { parseEmails } from "@/lib/email-list";
 import { inquirySchema } from "@/lib/schemas";
-import { requireWrite } from "./auth";
+import { requireInternalWrite, requireWrite } from "./auth";
 import type { ActionResult } from "./booking-actions";
 import { createInquiry, loadInquiryOperator, notifyInquiry, setInquiryNotes, setInquiryStatus } from "./inquiries";
 import { setTenantSetting } from "./shared";
@@ -56,7 +56,7 @@ export async function submitInquiryAction(slug: string, _prev: InquiryFormState,
 const statusSchema = z.object({ id: z.string().uuid(), status: z.enum(INQUIRY_STATUSES) });
 
 export async function setInquiryStatusAction(f: FormData): Promise<ActionResult> {
-  const auth = await requireWrite("booking.create");
+  const auth = await requireInternalWrite("booking.create");
   const p = statusSchema.safeParse({ id: String(f.get("id") ?? ""), status: String(f.get("status") ?? "") });
   if (!p.success) return { ok: false, error: "Choose a status." };
   const ok = await withTenant(auth, (tx) => setInquiryStatus(tx, { tenantId: auth.tenantId, actorId: auth.userId }, p.data.id, p.data.status as InquiryStatus));
@@ -66,7 +66,7 @@ export async function setInquiryStatusAction(f: FormData): Promise<ActionResult>
 }
 
 export async function saveInquiryNotesAction(f: FormData): Promise<ActionResult> {
-  const auth = await requireWrite("booking.create");
+  const auth = await requireInternalWrite("booking.create");
   const p = z.object({ id: z.string().uuid(), notes: z.string().max(4000) }).safeParse({ id: String(f.get("id") ?? ""), notes: String(f.get("notes") ?? "") });
   if (!p.success) return { ok: false, error: "Notes are too long (4000 characters at most)." };
   const ok = await withTenant(auth, (tx) => setInquiryNotes(tx, { tenantId: auth.tenantId, actorId: auth.userId }, p.data.id, p.data.notes));

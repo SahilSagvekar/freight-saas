@@ -114,6 +114,7 @@ export type PricedOption = {
   sell: number;
   margin: number;
   minimumApplied: boolean;
+  markupBp: number;
 };
 
 /** Each matching rate priced for a quantity, cheapest first, with the sell price at the given markup. Same currency only. */
@@ -124,7 +125,7 @@ export function priceOptions(rates: readonly RateRow[], quantity: number, markup
       try {
         const c = rateCost({ ...rate, carrierName: rate.carrier?.name }, quantity);
         const sell = sellTotal(quoteLinesFromRate({ ...rate, carrierName: rate.carrier?.name }, quantity, markupBp));
-        return [{ rate, quantity, cost: c.total, sell, margin: sell - c.total, minimumApplied: c.minimumApplied }];
+        return [{ rate, quantity, cost: c.total, sell, margin: sell - c.total, minimumApplied: c.minimumApplied, markupBp }];
       } catch {
         return [];
       }

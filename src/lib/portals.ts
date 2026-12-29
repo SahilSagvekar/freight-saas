@@ -54,19 +54,20 @@ export type NavIcon = "dashboard" | "voyages" | "bookings" | "review" | "setting
 export type NavEntry = { href: string; label: string; icon: NavIcon };
 
 /** Sidebar links for a set of permissions. Each link appears only when its page would let the person in. */
-export function navFor(perms: Perms, kind: WorkspaceKind = "ferry"): NavEntry[] {
+export function navFor(perms: Perms, kind: WorkspaceKind = "ferry", agent = false): NavEntry[] {
   const items: NavEntry[] = [];
   const homeIsDashboard = homeFor(perms, kind) === "/app";
   if (homeIsDashboard) items.push({ href: "/app", label: "Dashboard", icon: "dashboard" });
   if (kind === "freight") {
-    if (has(perms, "booking.create")) items.push({ href: "/app/inquiries", label: "Inquiries", icon: "inquiries" });
+    if (has(perms, "booking.create") && !agent) items.push({ href: "/app/inquiries", label: "Inquiries", icon: "inquiries" });
     if (has(perms, "booking.create")) items.push({ href: "/app/quotes", label: "Quotes", icon: "quotes" });
-    if (has(perms, "booking.create")) items.push({ href: "/app/rates", label: "Rates", icon: "rates" });
+    // Agents get sell prices only; your buy rates stay with your own team.
+    if (has(perms, "booking.create")) items.push(agent ? { href: "/app/quotes/instant", label: "Prices", icon: "rates" } : { href: "/app/rates", label: "Rates", icon: "rates" });
     if (has(perms, "booking.view")) items.push({ href: "/app/shipments", label: "Shipments", icon: "shipments" });
     if (has(perms, "booking.view")) items.push({ href: "/app/warehouse", label: "Warehouse", icon: "warehouse" });
     if (has(perms, "invoice.view")) items.push({ href: "/app/invoices", label: "Invoices", icon: "invoices" });
-    if (has(perms, "booking.create")) items.push({ href: "/app/customers", label: "Customer portal", icon: "customers" });
-    if (has(perms, "invoice.view")) items.push({ href: "/app/analytics", label: "Analytics", icon: "analytics" });
+    if (has(perms, "booking.create") && !agent) items.push({ href: "/app/customers", label: "Customer portal", icon: "customers" });
+    if (has(perms, "invoice.view") && !agent) items.push({ href: "/app/analytics", label: "Analytics", icon: "analytics" });
     if (has(perms, "settings.manage")) items.push({ href: "/app/data", label: "Import & export", icon: "data" });
     if (has(perms, "team.manage")) items.push({ href: "/app/team", label: "Team", icon: "team" });
     if (has(perms, "team.manage")) items.push({ href: "/app/offices", label: "Offices & agents", icon: "offices" });

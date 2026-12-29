@@ -7,9 +7,11 @@ import { RespondButtons } from "@/components/portal/portal-forms";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { PrintButton } from "@/components/print-button";
 import { Alert } from "@/components/ui/alert";
+import { ButtonLink } from "@/components/ui/button";
 import { withTenant } from "@/db";
 import { MODE_LABELS, type TransportMode } from "@/lib/domain";
 import { formatDate } from "@/lib/format";
+import { quoteTermsHash } from "@/lib/quote-code";
 import { localDateString } from "@/lib/tz";
 import { getPortalAuth, loadPortalOperator, portalQuote } from "@/server/portal";
 import { formatQuoteNo, getTenantConfig } from "@/server/shared";
@@ -36,9 +38,10 @@ export default async function PortalQuotePage({ params }: PageProps<"/portal/[sl
       </div>
       {q.status === "SENT" && (
         <div className="no-print mb-6">
-          {expired ? <Alert tone="warning">This quote has expired. Ask us for a fresh price from your account page.</Alert> : <RespondButtons slug={slug} quoteId={q.id} />}
+          {expired ? <Alert tone="warning">This quote has expired. Ask us for a fresh price from your account page.</Alert> : <RespondButtons slug={slug} quoteId={q.id} terms={quoteTermsHash(q)} />}
         </div>
       )}
+      {q.status === "ACCEPTED" && q.shipmentId && <div className="no-print mb-6"><ButtonLink href={`/portal/${slug}/shipments/${q.shipmentId}`}>Booking details and documents</ButtonLink></div>}
       <BillDocument
         title="Quote"
         number={formatQuoteNo(q.quoteNo)}

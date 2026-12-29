@@ -69,6 +69,8 @@ export type TenantConfig = {
   portalShowPrices: boolean;
   /** Public freight cost calculator at /calculate/<slug>. */
   calculatorEnabled: boolean;
+  /** Whether customer emails sent to the workspace's own address become inquiries. */
+  emailIntakeEnabled: boolean;
   /** Container/AWB tracking subscriptions included per calendar month before overage. */
   trackingMonthlyLimit: number;
 };
@@ -103,6 +105,7 @@ export async function getTenantConfig(tx: Tx): Promise<TenantConfig> {
     portalEnabled: map.get("portalEnabled") === true,
     portalShowPrices: map.get("portalShowPrices") === true,
     calculatorEnabled: map.get("calculatorEnabled") === true,
+    emailIntakeEnabled: map.get("emailIntakeEnabled") === true,
     trackingMonthlyLimit: num("trackingMonthlyLimit", 20),
   };
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRANSPORT_MODES } from "./domain";
-import { INCOTERMS, parseDay, SHIPMENT_MODES } from "./shipment";
+import { INCOTERMS, parseDay, SHIPMENT_MODES, SHIPMENT_STATUSES } from "./shipment";
 
 /** Shared by server actions, the sync endpoint and the offline form, so all three validate identically. */
 export const bookingLineSchema = z.object({
@@ -39,6 +39,8 @@ export type SyncRequest = z.infer<typeof syncRequestSchema>;
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
+const blankOr = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === "" || v == null ? undefined : v), schema);
+
 /** What a visitor sends from the website form. Everything the forwarder needs for a first quote, nothing more. */
 export const inquirySchema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(120),
@@ -55,6 +57,11 @@ export const inquirySchema = z.object({
   ),
   readyOn: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-31").optional()),
   message: optionalText(2000),
+  // Filled in by the email reader and staff; the website forms don't ask.
+  volumeCbm: blankOr(z.coerce.number().positive("Volume must be more than 0").max(100_000).optional()),
+  containers: blankOr(z.coerce.number().int("Containers must be a whole number").positive().max(1000).optional()),
+  pallets: blankOr(z.coerce.number().int("Pallets must be a whole number").positive().max(10_000).optional()),
+  equipment: optionalText(60),
 });
 export type InquiryInput = z.infer<typeof inquirySchema>;
 
@@ -157,6 +164,8 @@ export const quoteSchema = z.object({
   destination: z.string().trim().min(1, "Where to?").max(160),
   validUntil: optionalDay,
   inquiryId: z.string().uuid().nullish(),
+  /** The rate the quote was started from: used to put costs on lines saved by people who may not see them. */
+  rateId: z.string().uuid().nullish(),
 });
 export type QuoteInput = z.infer<typeof quoteSchema>;
 
@@ -264,3 +273,35 @@ export const portalInviteSchema = z.object({
   company: optionalText(160),
 });
 export type PortalInviteInput = z.infer<typeof portalInviteSchema>;
+
+export const marginRuleSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name the rule").max(120),
+    customer: z.string().trim().toLowerCase().regex(/^([^\s@]+)?@[^\s@]+\.[^\s@]+$/, "Use an email, or @company.com for everyone there").max(200).optional().or(z.literal("")),
+    mode: z.enum(SHIPMENT_MODES).optional().or(z.literal("")),
+    origin: optionalText(160),
+    destination: optionalText(160),
+    equipment: optionalText(60),
+    carrierId: z.string().uuid().optional().or(z.literal("")),
+    markupBp: z.number({ error: "Enter a markup like 12 or 12.5" }).int().min(0).max(100_000),
+  })
+  .refine((v) => v.customer || v.mode || v.origin || v.destination || v.equipment || v.carrierId, { message: "Say who or what the rule is for, or change the default markup instead", path: ["customer"] });
+export type MarginRuleInput = z.infer<typeof marginRuleSchema>;
+
+/** What a customer tells us after accepting: enough to fill in the transport document. */
+export const bookingDetailsSchema = z.object({
+  shipper: partySchema,
+  consignee: partySchema,
+  goods: z.string().trim().min(1, "Describe the goods").max(500),
+  customerRef: optionalText(80),
+  readyOn: optionalDay,
+  notes: optionalText(500),
+});
+export type BookingDetailsInput = z.infer<typeof bookingDetailsSchema>;
+
+/** A tracking update pushed by an outside system through the API. */
+export const shipmentEventSchema = z.object({
+  status: z.enum(SHIPMENT_STATUSES).optional(),
+  location: optionalText(160),
+  note: optionalText(500),
+}).refine((v) => v.status || v.location || v.note, { message: "Send a status, a location or a note" });

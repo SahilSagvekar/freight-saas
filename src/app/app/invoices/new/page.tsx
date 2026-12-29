@@ -4,9 +4,10 @@ import { BillingFormView } from "@/components/app/billing-form";
 import { PageHeader } from "@/components/ui/page";
 import { withTenant } from "@/db";
 import { billFormFrom, emptyBillForm, type BillForm } from "@/lib/billing-form";
-import { addDays } from "@/lib/freight-billing";
+import { addDays, linesOf } from "@/lib/freight-billing";
 import { localDateString } from "@/lib/tz";
-import { requirePermission } from "@/server/auth";
+import { withoutCosts } from "@/lib/line-costs";
+import { isInternal, requirePermission } from "@/server/auth";
 import { formatQuoteNo, formatShipmentNo, getTenantConfig } from "@/server/shared";
 import { partyOf } from "@/server/shipments";
 
@@ -27,7 +28,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   let initial: BillForm = emptyBillForm(dates);
   let shipmentId: string | null = null;
   if (quote) {
-    initial = billFormFrom(quote, { ...dates, taxPercent: String(quote.taxBp / 100), reference: formatQuoteNo(quote.quoteNo) });
+    initial = billFormFrom(isInternal(auth) ? quote : { ...quote, lines: withoutCosts(linesOf(quote.lines)) }, { ...dates, taxPercent: String(quote.taxBp / 100), reference: formatQuoteNo(quote.quoteNo) });
     shipmentId = quote.shipmentId;
   } else if (shipment) {
     const p = partyOf(shipment.shipper);
@@ -37,7 +38,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader back={<Link href="/app/invoices" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft className="size-4" aria-hidden />All invoices</Link>} title="New invoice" />
-      <BillingFormView kind="invoice" initial={initial} docId={null} currency={quote?.currency ?? auth.tenant.baseCurrency} links={{ shipmentId, quoteId: quote?.id ?? null }} />
+      <BillingFormView kind="invoice" initial={initial} docId={null} currency={quote?.currency ?? auth.tenant.baseCurrency} links={{ shipmentId, quoteId: quote?.id ?? null }} hideCosts={!isInternal(auth)} />
     </>
   );
 }

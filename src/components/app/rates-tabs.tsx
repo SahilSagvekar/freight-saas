@@ -7,6 +7,7 @@ const TABS = [
   { href: "/app/rates/requests", label: "Rate requests" },
   { href: "/app/rates/sheets", label: "Rate sheets" },
   { href: "/app/rates/carriers", label: "Carriers" },
+  { href: "/app/rates/margins", label: "Margin rules" },
 ] as const;
 
 /** Sub-navigation shared by the pricing screens. */
